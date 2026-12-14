@@ -30,7 +30,7 @@ Contents: 1 Goals · 2 Constraints · 3 Data model · 4 Backend · 5 API · 6 Ca
 | Media | `/media/reolink/sorted/` is flat. It holds about 32,000 `.mp4` files today, plus about 100–150 a day, and soon JPEG stills. Mostly H.264; the doorbell is H.265 2048×2048. |
 | Write access | Vigie writes only to `/config/vigie/` (index DB), `/media/reolink/.cache/vigie/` (posters, thumbnails, remuxed copies) and `/media/reolink/trash/` (deleted events). **It never writes into `sorted/`** except by moving a file out of it on a confirmed delete, or back into it on restore. |
 | Never | `/config/www`, `/local/`, static paths for media, or public URLs. |
-| Dependencies | Python: only what HA ships (`watchdog==7.1.1` is pinned identically to core's `folder_watcher`; Pillow and ffmpeg ship with the image). Card: Lit plus at most one small Lit-labs package, bundled into one file. |
+| Dependencies | Python: **no requirements**. watchdog is imported if present: the linuxserver image ships 6.0.0, while core's image ships 7.1.1, so a pin would make HA install a second copy. Without watchdog, Vigie falls back to polling plus reconcile. Pillow and ffmpeg ship with the image. Card: Lit plus at most one small Lit-labs package, bundled into one file. |
 | Language | French UI first, English second (follows the HA user's language). |
 
 ## 3. Data model
@@ -115,7 +115,7 @@ In the HA (light) theme, badges keep the same hues: the background becomes a 15%
 custom_components/vigie/
   __init__.py          setup/unload, wires the components, registers views and websocket commands, loads the card JS
   manifest.json        domain vigie, config_flow, iot_class local_push, integration_type service,
-                       dependencies [http, websocket_api, frontend, ffmpeg], requirements [watchdog==7.1.1]
+                       dependencies [http, websocket_api, frontend, ffmpeg], requirements [] (watchdog: lazy import)
   const.py             types, colors, defaults
   config_flow.py       config flow + OptionsFlowWithReload
   names.py             file name parser (pure, no I/O)
@@ -140,18 +140,28 @@ custom_components/vigie/
   - At most 1 background ffmpeg job runs at a time.
   - Requests from the card wait on their own semaphore (2), never behind the backfill queue, which pauses while requests are pending.
 - **Background work** (initial scan, probing pass, backfills, purge) runs as `entry.async_create_background_task` and is cancelled on unload.
-- **Loop-lag guard.** In tests, a monitor asserts that the HA loop never stalls for more than 50 ms while the 50,000-file scan runs.
+- **Pacing (proven in Spike 2).** Python-heavy work in a thread starves the event loop of the GIL (the convoy effect), even when no loop callback is slow. So every background job runs in **small batches sized for about 5–8 ms of work**, each followed by an equal idle period:
+  - 2,000 directory entries per listing batch
+  - 300 names per parse batch
+  - 60 files per insert batch
+  - 20 clips per probe batch
+
+  Work for a request (a new file, a websocket query) is not paced.
+- **Loop-lag guard.** In the benchmark tests, a monitor (asyncio debug mode off, like production) asserts that while the 50,000-file scan runs, the loop never stalls for more than 50 ms, and its p99 stall stays within 10 ms of the idle baseline. Results are in `docs/perf/PERF.md`.
 
 ### 4.3 Index lifecycle
 1. **Startup.** Open or migrate the DB. The card can query immediately, using what was indexed before.
 2. **Full scan.** Runs in the background on first install, and as a reconcile on every start:
    1. `os.scandir(sorted)` collects (name, size, mtime_ns), in batches of 2,000 per executor job.
    2. The scan diffs that list against the DB: new names, changed names, and names that disappeared.
-   3. **Name pass:** parse each name and insert it in transactions of 1,000 rows, with still matching. Events become visible as soon as their batch commits, newest first, so the top of the timeline fills first.
+   3. **Name pass:** parse each name and insert it in small paced transactions (§4.2), with still matching. Events become visible as soon as their batch commits, newest first, so the top of the timeline fills first. Batch boundaries are extended so files within 120 s of each other stay in the same batch, which keeps a clip and its stills together.
    4. **Probe pass:** reads the MP4 headers (duration, codec, tag, moov position), newest first, in a lower-priority loop.
 3. **Watcher.** A watchdog inotify `Observer` watches `sorted/` (non-recursive).
    - It reacts to `created`, `moved` (destination inside the folder), `closed` (close-write), `deleted` and `moved` out.
-   - A new file is indexed once it is **stable**: either a close-write was seen, or its size hasn't changed for 2 s, checked every 0.5 s for up to 10 min.
+   - A new file is indexed once it is **complete**, which is decided as follows:
+     - A `created` event with no `opened` within 150 ms is a rename into the folder, which is how the pipeline delivers files, so the file is complete. Spike 2 showed that watchdog reports a move from another folder as `created`.
+     - A writer produces `created` and then `opened`, and the file is complete at `closed` (close-write).
+     - Fallback: the size hasn't changed for 2 s, checked every 0.5 s, for up to 10 min.
    - Each indexed file is pushed to subscribers.
 4. **Reconcile.** Every 10 min (configurable), plus the "Rescan" button. It repeats the cheap diff from step 2, which catches anything the watcher missed (NFS mounts, Docker Desktop bind mounts, missed events).
 5. **External deletion.** A file that disappears without Vigie moving it is marked `gone`. Events with no remaining files disappear from the timeline, and subscribers get `event_removed`.
@@ -435,7 +445,7 @@ Each line is checked by an automated test or script whose results are logged in 
 | P1 | First events visible on phone over LAN | **< 500 ms** p75 over 10 runs, from card `connectedCallback` to first event row painted (thumbnails excluded) | Playwright, 390×844, Chromium with 4× CPU throttle, local HA with 50,000 files; `performance.mark` read from the debug API |
 | P2 | Smooth scroll through months | ≥ 55 fps average, < 5% frames over 33 ms, over 3 months of events (about 9,000) | Playwright trace (4× CPU throttle) with scripted fling-scroll; frame stats from the trace |
 | P3 | Card bundle | **< 100 KB gzipped** (target 45 KB) | Build step fails over budget; size logged |
-| P4 | Background index of 50,000 files | Doesn't block HA: max loop stall < 50 ms during the build; the name pass completes in < 60 s and the probe pass in < 5 min on the dev box | pytest benchmark with a loop-lag monitor, plus timing from the sensor |
+| P4 | Background index of 50,000 files | Doesn't block HA: max loop stall < 50 ms and p99 stall within 10 ms of idle during the build; the name pass completes in < 60 s and the probe pass in < 5 min on the dev box | pytest benchmark (`tests/bench`) with a loop-lag monitor, asyncio debug mode off |
 | P5 | Incremental update | **< 1 s** p95 from the file's close-write to the `added` push on the websocket, over 100 files | pytest + an e2e script in the dev HA |
 | P6 | Query speed | `vigie/events` p95 < 30 ms and `vigie/days` for 13 months < 50 ms, at 50,000 files | pytest benchmark |
 | P7 | Thumbnail weight | ≤ 25 KB each at 320 px; at most 12 thumbnail requests before first scroll | e2e network log |

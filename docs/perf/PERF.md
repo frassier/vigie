@@ -1,0 +1,37 @@
+# Vigie performance log
+
+Every measurement of SPEC §7 ("Definition of polished") is logged here with date, commit and environment.
+Raw JSON from the benchmarks: `test-data/perf/*.json` (git-ignored, regenerated on every run).
+
+**Dev environment** (unless noted): Windows 11 host, Docker Desktop 29.10 (28 CPUs, 31 GB),
+devbox container (Python 3.14.11, watchdog 6.0.0, pytest-homeassistant 2026.12.2), test media on a
+Docker volume (ext4 in the Docker VM, inotify works). Data: `tools/gen_testdata.py --count 50000`
+= 50,018 clips + 16,580 stills (66,601 files, 2025-08-23 to 2026-12-14).
+Loop-lag probe: how late a 10 ms `asyncio.sleep` wakes up, sampled continuously; asyncio debug mode **off**
+(as in production HA). Idle baseline in the same run: max 0.7 ms, p99 0.4 ms.
+
+## P4: background index of 50,000 files (Spike 2, ROADMAP 0.4), 2026-12-14
+| Measure | Target | Result |
+|---|---|---|
+| Name pass (list + parse + insert + still matching), 66,601 files | < 60 s | **22.5 s** |
+| Probe pass (MP4 headers), 50,017 clips | < 5 min | **18.0 s** |
+| Max loop stall during name pass / probe pass | < 50 ms | **25.7 ms / 9.0 ms** |
+| p99 loop stall added over idle (name / probe) | < 10 ms | **5.5 ms / 0.8 ms** |
+| Reconcile with nothing changed | (cheap) | **0.81 s** |
+| Index DB size | | 37.7 MB |
+
+## P5: incremental update, 2026-12-14
+100 files dropped one at a time: 50 by atomic rename from another folder (how the pipeline delivers), 50 by direct write.
+| Measure | Target | Result |
+|---|---|---|
+| p95 file → `added` change pushed | < 1 s | **251 ms** (p50 173 ms, max 262 ms) |
+| p95 rename-in / direct write | | 256 ms / 120 ms |
+| File added while the watcher was stopped | found by reconcile | **yes** |
+
+## How the numbers were reached (Spike 2 log)
+1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
+2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.
+3. Rename-in latency was 2.5 s, because watchdog reports a move from another folder as `created` with no `opened`, and that fell back to the 2 s stability check. **Fix:** a `created` with no `opened` within 150 ms is a complete file.
+4. asyncio debug mode (on in pytest-homeassistant) by itself showed 40 ms idle jitter, so the benchmark turns it off to match production.
+
+Reproduce: `docker compose -f dev/compose.yaml exec -e VIGIE_BENCH=1 -w /work devbox uv run pytest tests/bench -s`

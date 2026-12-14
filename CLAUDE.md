@@ -109,5 +109,25 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - **HA restart verified:** an old link gets 401 and a re-signed one gets 206.
 - 2026-12-14: **Chromium-engine e2e tests use Google Chrome** (`channel: "chrome"`); Playwright's own Chromium has no H.264. WebKit stands in for iOS. Linux WebKit is *not* iOS, so iPhone remains on the user checklist.
 
+- 2026-12-14: **Spike 2 results.**
+  - Unpaced background work stalled the loop for up to 520 ms through GIL starvation, not GC. It's now paced: batches of about 5–8 ms, each followed by equal idle time.
+  - watchdog reports a move from another folder as `created` with no `opened`. Such a file is treated as complete after 150 ms, which brought the incremental p95 down to 251 ms.
+  - pytest-homeassistant's asyncio debug mode alone adds 40 ms of idle jitter, so the benchmarks turn it off.
+  - Numbers are in `docs/perf/PERF.md`.
+- 2026-12-14: **Test data scenes** are box-drawn (ground, wall, door, a person-like block) with light noise, gray IR at night, and an OSD-style label. Flat colors looked nothing like camera stills as thumbnails, and a noise/gradient attempt failed.
+
+## How to run things (devbox)
+Run these from the repo root on Windows:
+- **Containers:** `docker compose -f dev/compose.yaml up -d` (ha + devbox). The HA UI is at http://localhost:8124; log in with `HA_ADMIN_USER` / `HA_ADMIN_PASS` from `dev/.env.test`.
+- **Unit tests:** `docker compose -f dev/compose.yaml exec -w /work devbox uv run pytest -q -p no:warnings`
+- **Benchmarks:** add `-e VIGIE_BENCH=1` and run `tests/bench -s`. They need the 50k set.
+- **Test data:** `… devbox uv run python tools/gen_testdata.py --count 50000 --clean` (or `--small`).
+- **e2e:** `… exec -w /work/e2e devbox npx playwright test`. The projects are chrome-desktop, chrome-phone and webkit-phone.
+- **Commit:** `… exec -w /work devbox bash tools/dev/commit.sh "message"`. It refuses if `.env` files or the HA config would be committed.
+- **After changing integration code:** `docker compose -f dev/compose.yaml restart ha`.
+- **PowerShell quoting:** it mangles nested quotes in `bash -c "…"`, so put anything complex in a script under `tools/dev/`.
+- **New dev HA:** delete `dev/ha-config` and `dev/.env.test`, copy `dev/ha-template/configuration.yaml` into `dev/ha-config/`, start `ha`, then run `uv run python tools/dev/onboard.py` in devbox.
+
 ## Status
-- Phases 0–3 are done. **Next: waiting for the user's review of SPEC.md (ROADMAP 3b), then M0 step 0.1.**
+- Phases 0–3 are done (spec approved 2026-12-14). **M0 is done:** dev environment, test data, Spike 1 and Spike 2 proven, Audit A.
+- **Next: M1 step 1.1.** The parser and MP4 reader exist with tests, so it's mostly ticking: add the MP4-reader-vs-ffprobe test against the pool. Then 1.2 (the DB exists; add progress-sensor phases), 1.3 (watcher unit tests, polling mode, the rescan button), and so on.

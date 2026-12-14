@@ -33,4 +33,5 @@ class Store:
         if self.db is not None:
             await self.run(self.db.close)
             self.db = None
-        self._ex.shutdown(wait=False)
+        # wait for the DB thread to exit (no lingering threads after unload)
+        await asyncio.get_running_loop().run_in_executor(None, self._ex.shutdown, True)

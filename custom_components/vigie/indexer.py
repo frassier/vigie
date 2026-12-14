@@ -25,12 +25,19 @@ from .store import Store
 
 _LOGGER = logging.getLogger(__name__)
 
-BATCH = 1000
-PROBE_BATCH = 100
+# Background work is paced (Spike 2): Python-heavy work in a thread starves the event loop of the
+# GIL (convoy effect), so it runs in small batches (~5-10 ms each) followed by equal idle time.
+LIST_CHUNK = 2000
+PARSE_CHUNK = 300  # ~6 ms per batch (Spike 2)
+BATCH = 60
+PROBE_BATCH = 20
+DUTY_IDLE = 1.0  # idle time = DUTY_IDLE x batch work time
+MIN_IDLE = 0.002
 STABLE_SECONDS = 2.0
 STABLE_POLL = 0.5
 STABLE_MAX = 600.0
-DEBOUNCE = 0.1
+DEBOUNCE = 0.05
+CREATED_GRACE = 0.15  # a "created" file with no "opened" within this is a completed rename-in
 
 
 @dataclass
@@ -49,17 +56,33 @@ class Progress:
         return dict(self.__dict__)
 
 
-def _list_dir(path: str) -> dict[str, tuple[int, int]]:
-    out: dict[str, tuple[int, int]] = {}
-    with os.scandir(path) as it:
-        for e in it:
+class _DirLister:
+    """os.scandir consumed in chunks, one executor job per chunk."""
+
+    def __init__(self, path: str) -> None:
+        self._it = os.scandir(path)
+        self.done = False
+
+    def next_chunk(self, n: int) -> dict[str, tuple[int, int]]:
+        out: dict[str, tuple[int, int]] = {}
+        for _ in range(n):
+            try:
+                e = next(self._it)
+            except StopIteration:
+                self.close()
+                break
             try:
                 if e.is_file(follow_symlinks=False):
                     st = e.stat(follow_symlinks=False)
                     out[e.name] = (st.st_size, st.st_mtime_ns)
             except FileNotFoundError:
                 continue
-    return out
+        return out
+
+    def close(self) -> None:
+        if not self.done:
+            self.done = True
+            self._it.close()
 
 
 def _stat(path: str) -> tuple[int, int] | None:
@@ -106,6 +129,8 @@ class Indexer:
         self._scan_lock = asyncio.Lock()
         self._observer: Any = None
         self._pending: dict[str, float] = {}  # name -> first seen (monotonic), awaiting stability
+        self._opened: set[str] = set()  # names a writer currently has open
+        self.batch_stats: dict[str, list] = {}  # label -> [count, total_s, max_s] (diagnostics)
         self._ready: set[str] = set()
         self._flush_handle: asyncio.TimerHandle | None = None
         self._ignore_gone: set[str] = set()  # names Vigie itself is moving out (trash)
@@ -131,38 +156,82 @@ class Indexer:
                 bad.append((n, err.reason))
         return ok, bad
 
+    async def _paced(self, fn: Callable[[], Any], label: str = "batch") -> Any:
+        """Run one background batch, then leave the loop idle for as long as the batch took."""
+        t = time.perf_counter()
+        res = await fn()
+        dt = time.perf_counter() - t
+        s = self.batch_stats.setdefault(label, [0, 0.0, 0.0])  # count, total, max
+        s[0] += 1
+        s[1] += dt
+        s[2] = max(s[2], dt)
+        await asyncio.sleep(max(MIN_IDLE, dt * DUTY_IDLE))
+        return res
+
+    async def _list_paced(self) -> dict[str, tuple[int, int]]:
+        lister = await self.hass.async_add_executor_job(_DirLister, self.media_dir)
+        listing: dict[str, tuple[int, int]] = {}
+        try:
+            while not lister.done:
+                listing.update(await self._paced(
+                    lambda: self.hass.async_add_executor_job(lister.next_chunk, LIST_CHUNK), "list"))
+        finally:
+            await self.hass.async_add_executor_job(lister.close)
+        return listing
+
+    async def _known_paced(self) -> dict[str, tuple[int, int]]:
+        known: dict[str, tuple[int, int]] = {}
+        after = 0
+        while True:
+            rows = await self._paced(
+                lambda: self.store.call("known_files_chunk", after, LIST_CHUNK), "known")
+            if not rows:
+                return known
+            for fid, name, size, mtime in rows:
+                known[name] = (size, mtime)
+            after = rows[-1][0]
+
     # ------------------------------------------------------------------ full scan / reconcile
     async def async_full_scan(self, *, initial: bool = False) -> None:
         async with self._scan_lock:
             t0 = time.monotonic()
             self._set(phase="scanning" if initial else self.progress.phase, progress=0)
             try:
-                listing = await self.hass.async_add_executor_job(_list_dir, self.media_dir)
+                listing = await self._list_paced()
             except OSError as err:
                 self._set(phase="error", last_error=f"list_failed: {err.strerror}")
                 return
             t_list = time.monotonic()
-            known = await self.store.call("known_files")
+            known = await self._known_paced()
             skipped = await self.store.call("skipped_names")
             new = [n for n in listing if n not in known and n not in skipped]
-            changed = [n for n in listing if n in known and tuple(known[n]) != listing[n]]
+            changed = [n for n in listing if n in known and known[n] != listing[n]]
             gone = [n for n in known if n not in listing]
             self.progress.files_seen = len(listing)
 
-            parsed, bad = await self.hass.async_add_executor_job(self._parse_many, new + changed)
-            if bad:
-                await self.store.call("record_skipped", bad)
+            todo = new + changed
+            parsed: list[Parsed] = []
+            for i in range(0, len(todo), PARSE_CHUNK):
+                part = todo[i:i + PARSE_CHUNK]
+                ok, bad = await self._paced(
+                    lambda part=part: self.hass.async_add_executor_job(self._parse_many, part), "parse")
+                parsed.extend(ok)
+                if bad:
+                    await self.store.call("record_skipped", bad)
             t_parse = time.monotonic()
             parsed.sort(key=lambda p: -p.ts)
             total = max(1, len(parsed))
             done = 0
             for chunk in _time_chunks(parsed, BATCH):
                 items = [(p, *listing[p.name]) for p in chunk]
-                self._emit(await self.store.call("add_files", items))
+                self._emit(await self._paced(
+                    lambda items=items: self.store.call("add_files", items), "insert"))
                 done += len(chunk)
                 self._set(progress=min(99, int(done * 100 / total)), files_indexed=done)
-            if gone:
-                self._emit(await self.store.call("mark_gone", gone))
+            for i in range(0, len(gone), BATCH):
+                part = gone[i:i + BATCH]
+                self._emit(await self._paced(
+                    lambda part=part: self.store.call("mark_gone", part), "gone"))
             stats = await self.store.call("stats")
             now = time.time()
             self.progress.timings.update(
@@ -176,7 +245,8 @@ class Indexer:
             )
             _LOGGER.info(
                 "scan: %d listed, %d new, %d changed, %d gone, %d skipped in %.2fs",
-                len(listing), len(new), len(changed), len(gone), len(bad), time.monotonic() - t0,
+                len(listing), len(new), len(changed), len(gone), len(todo) - len(parsed),
+                time.monotonic() - t0,
             )
 
     async def async_probe_pass(self) -> None:
@@ -192,11 +262,13 @@ class Indexer:
             batch = await self.store.call("pending_probe", PROBE_BATCH)
             if not batch:
                 break
-            results = await self.hass.async_add_executor_job(_probe_batch, self.media_dir, batch)
-            self._emit(await self.store.call("set_probe_results", results))
+            results = await self._paced(
+                lambda batch=batch: self.hass.async_add_executor_job(_probe_batch, self.media_dir, batch),
+                "probe_io")
+            self._emit(await self._paced(
+                lambda results=results: self.store.call("set_probe_results", results), "probe_db"))
             done += len(batch)
             self._set(progress=min(99, int(done * 100 / total)))
-            await asyncio.sleep(0)
         self.progress.timings["probe_s"] = round(time.monotonic() - t0, 3)
         self._set(phase="ready", progress=100)
 
@@ -226,6 +298,10 @@ class Indexer:
             def on_modified(self, event):
                 if not event.is_directory:
                     self._send("modified", event.src_path)
+
+            def on_opened(self, event):
+                if not event.is_directory:
+                    self._send("opened", event.src_path)
 
             def on_closed(self, event):
                 if not event.is_directory:
@@ -276,6 +352,8 @@ class Indexer:
             out_name = self._name_in_media(src)
             in_name = self._name_in_media(dest)
             if out_name:
+                self._pending.pop(out_name, None)
+                self._opened.discard(out_name)
                 self._gone(out_name)
             if in_name:  # atomic rename into the folder: complete now
                 self._pending.pop(in_name, None)
@@ -286,16 +364,35 @@ class Indexer:
             return
         if kind == "deleted":
             self._pending.pop(name, None)
+            self._opened.discard(name)
             self._gone(name)
         elif kind == "closed":
             self._pending.pop(name, None)
+            self._opened.discard(name)
             self._mark_ready(name)
-        elif kind in ("created", "modified") and name not in self._ready:
+        elif kind == "opened":
+            self._opened.add(name)  # a writer: wait for "closed" (stability loop as fallback)
+        elif kind == "created" and name not in self._ready:
             self._pending.setdefault(name, time.monotonic())
-            if self._stable_task is None or self._stable_task.done():
-                self._stable_task = self.hass.async_create_background_task(
-                    self._stability_loop(), "vigie stability check"
-                )
+            # A rename into the folder (how the pipeline delivers) shows up as "created" with
+            # no "opened": the file is complete. Decide after a short grace period.
+            self.hass.loop.call_later(CREATED_GRACE, self._created_grace_over, name)
+            self._ensure_stability_loop()
+        elif kind == "modified" and name not in self._ready:
+            self._pending.setdefault(name, time.monotonic())
+            self._ensure_stability_loop()
+
+    @callback
+    def _created_grace_over(self, name: str) -> None:
+        if name in self._pending and name not in self._opened:
+            self._pending.pop(name, None)
+            self._mark_ready(name)
+
+    def _ensure_stability_loop(self) -> None:
+        if self._stable_task is None or self._stable_task.done():
+            self._stable_task = self.hass.async_create_background_task(
+                self._stability_loop(), "vigie stability check"
+            )
 
     def _gone(self, name: str) -> None:
         if name in self._ignore_gone:

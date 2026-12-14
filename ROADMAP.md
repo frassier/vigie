@@ -12,7 +12,7 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
 ## M0: foundations and spikes (riskiest parts first)
 - [x] **0.1 Dev environment.** `dev/compose.yaml` (ha + devbox), devbox Dockerfile (uv Python, Node 22, ffmpeg, git, Playwright Chromium + WebKit), `vigie-media` volume, git init (`core.autocrlf=false`, `.gitattributes` LF), `.gitignore`, first commit.
   Done when: `docker compose up -d` serves HA 2026.12.2 at http://localhost:8124 (onboarded by a script with a generated test user stored in git-ignored `dev/.env.test`), `devbox` prints the python/node/ffmpeg/git/playwright versions, and the first commit exists.
-- [ ] **0.2 Test data generator.** `tools/gen_testdata.py` (pool + copies + odd cases + manifest).
+- [x] **0.2 Test data generator.** (50,000 clips + 16,580 stills in < 5 s via a 290-file pool + hardlinks; 26 odd cases.) `tools/gen_testdata.py` (pool + copies + odd cases + manifest).
   Done when: `--count 50000` fills the volume in < 15 min with deterministic names, the manifest lists every odd case of SPEC §8, and a `--small` profile (2,000 files) exists for quick runs.
 - [x] **0.3 Spike 1: signed playback with seeking.** (2026-12-14: all criteria met; the re-sign-once *client logic* itself is built and tested in 2.4.) Minimal integration: one view + `vigie/sign` + a bare test card.
   Done when, in the dev HA:
@@ -23,7 +23,7 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   - after an HA restart, the re-sign-once logic recovers
 
   Findings go in CLAUDE.md.
-- [ ] **0.4 Spike 2: index at 50,000 files + incremental.** DB thread, scandir name pass, watcher.
+- [x] **0.4 Spike 2: index at 50,000 files + incremental.** (Name pass 22.5 s, probe 18 s, max stall 25.7 ms, incremental p95 251 ms: see docs/perf/PERF.md.) DB thread, scandir name pass, watcher.
   Done when, at 50,000 files:
   - the name pass finishes in < 60 s
   - the max loop stall is < 50 ms
@@ -31,7 +31,15 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   - a file created while the watcher is stopped is found by the reconcile
 
   Numbers go in `docs/perf/PERF.md`.
-- [ ] 🔎 **Audit A.** Spikes vs SPEC §4 and §11; update the spec if a spike changed an assumption (log it in CLAUDE.md).
+- [x] 🔎 **Audit A.** Spikes vs SPEC §4 and §11; update the spec if a spike changed an assumption (log it in CLAUDE.md).
+  2026-12-14 changes:
+  - The spec now says no manifest requirement (lazy watchdog import).
+  - Background work is paced in batches of about 5–8 ms.
+  - Move detection uses `created` without `opened`.
+  - The loop-lag method runs with asyncio debug mode off, compared with an idle baseline.
+  - The player has an 8 s load timeout.
+
+  Carried into M1: the spike code (`spike.py`) is replaced in 1.5. Indexer unit tests (non-bench) and the polling mode are covered in 1.3. Parser, MP4 reader and DB matching already exist with tests.
 
 ## M1: backend MVP
 - [ ] **1.1 Parser + MP4 reader.** `names.py`, `mp4probe.py`, table-driven tests.

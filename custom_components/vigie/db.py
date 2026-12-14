@@ -108,6 +108,14 @@ class VigieDB:
             for r in self.conn.execute("SELECT name, size, mtime_ns FROM files WHERE state='active'")
         }
 
+    def known_files_chunk(self, after_id: int, limit: int) -> list[tuple[int, str, int, int]]:
+        """(id, name, size, mtime_ns) of active files with id > after_id, in id order."""
+        return self.conn.execute(
+            "SELECT id, name, size, mtime_ns FROM files WHERE state='active' AND id > ?"
+            " ORDER BY id LIMIT ?",
+            (after_id, limit),
+        ).fetchall()
+
     def skipped_names(self) -> set[str]:
         return {r[0] for r in self.conn.execute("SELECT name FROM skipped")}
 
@@ -214,14 +222,22 @@ class VigieDB:
                      info["codec_tag"], int(info["moov_first"]), fid),
                 )
                 ev = c.execute(
-                    "SELECT e.id, e.end_ts, e.ts FROM events e JOIN files f ON f.event_id=e.id"
+                    "SELECT e.id, e.end_ts, e.ts, e.camera FROM events e JOIN files f ON f.event_id=e.id"
                     " WHERE f.id=? AND e.clip_id=f.id", (fid,),
                 ).fetchone()
                 if ev and info["duration"]:
                     new_end = ev["ts"] + max(1, round(info["duration"]))
                     if new_end != ev["end_ts"]:
                         c.execute("UPDATE events SET end_ts=? WHERE id=?", (new_end, ev["id"]))
-                        self._rebalance_clip_window(ev["id"], fid, ch)
+                        # re-match only if a still of this camera is anywhere near the old/new window
+                        near = c.execute(
+                            "SELECT 1 FROM files WHERE camera=? AND kind='still' AND state='active'"
+                            " AND ts BETWEEN ? AND ? LIMIT 1",
+                            (ev["camera"], ev["ts"] - MATCH_MARGIN,
+                             max(new_end, ev["end_ts"]) + MATCH_MARGIN),
+                        ).fetchone()
+                        if near:
+                            self._rebalance_clip_window(ev["id"], fid, ch)
                     ch.updated.add(ev["id"])
             c.execute("COMMIT")
         except BaseException:
