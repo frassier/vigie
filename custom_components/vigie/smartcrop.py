@@ -15,11 +15,11 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .db import Changes
-from .detect.crop import Box, normalized_crop
+from .detect.crop import CROP_REV, Box, normalized_crop
 from .names import types_from_mask
 from .store import Store
 
@@ -30,7 +30,11 @@ MODEL_ID = "yolox_tiny-416-fp16-1"  # stored per detection: a new model re-detec
 BATCH = 24  # images per worker process: amortizes loading numpy + the model (~0.3 s)
 FIRST_RESULT_TIMEOUT = 120.0  # loading numpy + the model on a slow disk
 PER_IMAGE_TIMEOUT = 60.0
-MIN_FRAC = {"still": 0.3, "poster": 0.45}  # posters are 960 px wide: don't upscale tiny crops
+RECROP_BATCH = 400  # crops recomputed per round after the crop rules change (cheap: no model)
+
+
+def _crop_text(crop: tuple[float, ...] | None) -> str | None:
+    return ",".join(str(v) for v in crop) if crop else None
 
 
 class SmartCrop:
@@ -40,6 +44,7 @@ class SmartCrop:
         media_dir: str,
         on_changes: Callable[[Changes], None],
         on_error: Callable[[str, str], None] | None = None,
+        executor: Callable[..., Awaitable[Any]] | None = None,
     ) -> None:
         here = os.path.dirname(os.path.abspath(__file__))
         self.store = store
@@ -50,6 +55,8 @@ class SmartCrop:
         self._on_error = on_error or (lambda where, msg: None)
         self._cursor: int | None = None
         self._broken = False  # the worker itself can't run: stop trying until restart
+        self._executor = executor  # hass.async_add_executor_job: image-size reads off the loop
+        self.prewarm: list[dict] = []  # crops found by the last round: their thumbnails get made
         self.stats: dict[str, Any] = {"crops_pending": 0}
 
     async def async_refresh_stats(self, poster_variant: str) -> None:
@@ -78,15 +85,17 @@ class SmartCrop:
             return False
         now = int(time.time())
         out, events = [], set()
+        self.prewarm = []
         for r in rows:
+            events.add(r["event_id"])  # the card's per-thumbnail status changes either way
             res = results.get(r["id"]) or {"error": "no result from the worker"}
             if "error" in res:
-                out.append((r["id"], MODEL_ID, now, None, None, None, res["error"]))
+                out.append(
+                    (r["id"], MODEL_ID, now, None, None, None, res["error"], None, None, CROP_REV)
+                )
                 continue
             boxes = [Box.from_list(b) for b in res["boxes"]]
-            crop = normalized_crop(
-                boxes, types_from_mask(r["types"]), res["w"], res["h"], min_frac=MIN_FRAC[r["src"]]
-            )
+            crop = normalized_crop(boxes, types_from_mask(r["types"]), res["w"], res["h"])
             out.append(
                 (
                     r["id"],
@@ -94,16 +103,64 @@ class SmartCrop:
                     now,
                     res.get("ms"),
                     json.dumps([b.as_list() for b in boxes], separators=(",", ":")),
-                    ",".join(str(v) for v in crop) if crop else None,
+                    _crop_text(crop),
                     None,
+                    res["w"],
+                    res["h"],
+                    CROP_REV,
                 )
             )
             if crop:
-                events.add(r["event_id"])
+                self.prewarm.append({"id": r["id"], "src": r["src"], "name": r["name"]})
         await self.store.call("detect_put", out)
-        if events:
+        self._on_changes(Changes(updated=events))
+        return True
+
+    async def async_recrop(self, forget: Callable[[list[int]], Awaitable[None]]) -> bool:
+        """Recompute crops made with older crop rules from their stored boxes (no re-detection),
+        and drop the cached cropped thumbnails that changed. False when none are left."""
+        rows = await self.store.call("recrop_candidates", CROP_REV, RECROP_BATCH)
+        if not rows:
+            return False
+        out, changed, events = [], [], set()
+        for r in rows:
+            w, h = r["w"], r["h"]
+            if not w or not h:
+                if r["kind"] == "clip":  # poster: same aspect as the video
+                    w, h = r["fw"], r["fh"]
+                else:
+                    size = await self._image_size(os.path.join(self.media_dir, r["name"]))
+                    w, h = size if size else (None, None)
+            crop = None
+            if w and h:
+                boxes = [Box.from_list(b) for b in json.loads(r["boxes"] or "[]")]
+                crop = normalized_crop(boxes, types_from_mask(r["types"]), w, h)
+            text = _crop_text(crop) if w and h else r["crop"]
+            out.append((text, w, h, CROP_REV, r["file_id"]))
+            if text != r["crop"]:
+                changed.append(r["file_id"])
+                events.add(r["event_id"])
+        await self.store.call("recrop_put", out)
+        if changed:
+            await forget(changed)
             self._on_changes(Changes(updated=events))
         return True
+
+    async def _image_size(self, path: str) -> tuple[int, int] | None:
+        def read() -> tuple[int, int] | None:
+            from PIL import Image
+
+            try:
+                with Image.open(path) as im:  # header only: no decode
+                    w, h = im.size
+                    rotated = im.getexif().get(0x0112, 1) in (5, 6, 7, 8)  # EXIF orientation
+                    return (h, w) if rotated else (w, h)
+            except OSError:
+                return None
+
+        if self._executor is None:
+            return read()
+        return await self._executor(read)
 
     async def _run(self, jobs: list[dict]) -> dict[int, dict] | None:
         """Run the worker on a batch. None means the worker can't run at all."""

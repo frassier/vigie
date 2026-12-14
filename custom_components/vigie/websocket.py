@@ -98,6 +98,14 @@ class Presenter:
             self.hass, path, self.ttl, refresh_token_id=self.connection.refresh_token_id
         )
 
+    def _crop_state(self, f: dict) -> dict[str, str]:
+        """Smart-crop status for the card's per-thumbnail indicator: pending | crop | none | error.
+        Nothing when smart crops are off."""
+        cache = self.rt.cache
+        if not (cache and cache.smart):
+            return {}
+        return {"crop": f.get("detect") or "pending"}
+
     def event(self, ev: dict, files: list[dict], *, detail: bool = False) -> dict[str, Any]:
         clip = next((f for f in files if f["kind"] == "clip"), None)
         stills = [f for f in files if f["kind"] == "still"]
@@ -106,12 +114,22 @@ class Presenter:
             flags |= f["flags"]
         if stills:
             thumbs = [
-                {"id": s["id"], "kind": "still", "src": self.sign(STILL_URL.format(s["id"]))}
+                {
+                    "id": s["id"],
+                    "kind": "still",
+                    "src": self.sign(STILL_URL.format(s["id"])),
+                    **self._crop_state(s),
+                }
                 for s in stills
             ]
         elif clip:
             thumbs = [
-                {"id": clip["id"], "kind": "poster", "src": self.sign(POSTER_URL.format(ev["key"]))}
+                {
+                    "id": clip["id"],
+                    "kind": "poster",
+                    "src": self.sign(POSTER_URL.format(ev["key"])),
+                    **self._crop_state(clip),
+                }
             ]
         else:
             thumbs = []

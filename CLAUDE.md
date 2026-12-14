@@ -155,6 +155,12 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - **Order:** the backfill runs posters, then detection, then remux. Changes with "updated" events wake it too.
   - **Error handling:** a worker that returns nothing marks smart crop broken until restart (no retry loop). Per-image errors are stored, never retried.
   - **Tests:** they use HA's demo-camera photos (`homeassistant/components/demo/demo_*.jpg`), which ship with the test package. No downloaded or copyrighted test images live in the repo.
+- 2026-12-14: **Crop rules are versioned (0.2.1).**
+  - `detect/crop.py` holds `CROP_REV` with `MARGIN` 0.12 and `MIN_FRAC` 0.15. Rev 1 was 0.3 and 0.3/0.45: too loose (user).
+  - Bumping `CROP_REV` makes the backfill recompute crops from the stored boxes (`async_recrop`), without re-detecting, and drop cached `*c` thumbnails.
+  - Detections store the image `w`/`h`. Rev-1 rows get them from the clip size (posters) or the JPEG header (stills).
+  - Poster crops are cut by ffmpeg from the full-resolution frame (`_render_crop`, falling back to the 960 px poster) and prewarmed after each detection batch.
+- 2026-12-14: **Per-thumbnail analysis badge.** `files_for_events` returns `detect` (NULL/crop/none/error). The Presenter sends `thumbs[].crop` (pending/crop/none/error) only when smart crops are on. The card shows a 20 px badge (`.cs`), and `show_crop_status: false` hides it. Every detection batch pushes `updated` for its events so badges change live.
 - 2026-12-14: **The "Mouvement" icon is `mdi:motion`** (speed lines). `mdi:motion-sensor`'s running figure looked like "Personne" (user).
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 

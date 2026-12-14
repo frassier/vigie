@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "vigie"
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.2.1"
 
 # config entry data
 CONF_MEDIA_DIR: Final = "media_dir"

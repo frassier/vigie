@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.1
+- **Tighter smart crops.**
+  - The square hugs the subject: 12% margin instead of 30%, and the smallest crop is 15% of the image instead of 30–45%.
+  - Clips without a snapshot get their crop cut from the full-resolution video frame, so it stays sharp. It's prepared in the background right after detection.
+  - Crops made by 0.2.0 are recomputed from the boxes already found, without running detection again, and their cached thumbnails are redone.
+- **New: an analysis badge on each thumbnail**, in the bottom right corner:
+  - hourglass: not analysed yet;
+  - frame: cropped on the detected subject;
+  - check: analysed, nothing to crop on, so the full image shows;
+  - alert: the image couldn't be analysed.
+
+  The card editor can turn it off ("Indicateur d'analyse sur les miniatures").
+
 ## 0.2.0
 - **New: smart crops.** Like Netatmo, feed thumbnails zoom in on the person, vehicle or animal the event is about.
   - A bundled detection model (YOLOX-Tiny, Apache-2.0) finds them in each still, or in the clip's frame when there's no still.

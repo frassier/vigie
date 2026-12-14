@@ -225,6 +225,16 @@ export const styles = css`
     border: 0; padding: 0; overflow: hidden;
   }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb { position: relative; }
+  /* smart-crop status badge (bottom right): quiet, readable on any picture */
+  .cs {
+    position: absolute; right: 5px; bottom: 5px; width: 20px; height: 20px; border-radius: 10px;
+    display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); color: #fff;
+    pointer-events: none;
+  }
+  .cs .i { width: 13px; height: 13px; }
+  .cs-pending { color: #ffd479; }
+  .cs-error { color: #ff8a80; }
   .thumb.empty { display: grid; place-items: center; color: var(--vg-muted); }
   .player-wrap { padding: 12px var(--vg-gutter) 0; }
 

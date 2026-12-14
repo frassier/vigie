@@ -225,11 +225,49 @@ class MediaCache:
         out = os.path.join(self.dirs["posters"], f"{f['id']}-{w}{suffix}.jpg")
 
         async def make() -> str:
+            if crop is not None:
+                try:  # sharp: cut from the full-resolution frame, not the 960 px poster
+                    await self._render_crop(f, path, out, w, crop)
+                    size = await self.hass.async_add_executor_job(_stat_size, out)
+                    await self._record(f["id"], variant, out, size)
+                    return out
+                except Exception as err:  # fall back to cropping the 960 px poster
+                    _LOGGER.debug("full-res crop failed for %s: %s", f["id"], err)
             size = await self.hass.async_add_executor_job(_resize_jpeg, base, out, w, crop)
             await self._record(f["id"], variant, out, size)
             return out
 
         return await self._once((f["id"], variant), make)
+
+    async def _render_crop(
+        self, f: dict, path: str, out: str, w: int, crop: tuple[float, float, float, float]
+    ) -> None:
+        """A w x w square of the clip's poster frame, cropped at full resolution by ffmpeg."""
+        x0, y0, x1, y1 = crop
+        seek = "1" if (f.get("duration") or 0) >= 1.5 else "0"
+        vf = (
+            f"crop=w=iw*{x1 - x0:.4f}:h=ih*{y1 - y0:.4f}:x=iw*{x0:.4f}:y=ih*{y0:.4f},"
+            f"scale={w}:{w}:flags=lanczos"
+        )
+        await self._ffmpeg(
+            [
+                "-ss",
+                seek,
+                "-i",
+                path,
+                "-frames:v",
+                "1",
+                "-an",
+                "-vf",
+                vf,
+                "-q:v",
+                "4",
+                "-update",
+                "1",
+            ],
+            out,
+            fmt="image2",
+        )
 
     async def _poster_base(self, f: dict, path: str) -> str | None:
         variant = f"p{POSTER_BASE}"
@@ -373,6 +411,33 @@ class MediaCache:
         await self.hass.async_add_executor_job(delete)
         await self.store.call("cache_drop", [(r["file_id"], r["variant"]) for r in rows])
 
+    async def async_forget_crops(self, fids: list[int]) -> None:
+        """Drop the cached *cropped* thumbnails of these files (their crop changed)."""
+        rows = await self.store.call("cache_crop_rows", fids)
+        safe = [r for r in rows if _inside(self.root, r["path"])]
+
+        def delete() -> None:
+            for r in safe:
+                _remove(r["path"])
+
+        await self.hass.async_add_executor_job(delete)
+        await self.store.call("cache_drop", [(r["file_id"], r["variant"]) for r in rows])
+        for r in rows:
+            self._failed.discard((r["file_id"], r["variant"]))
+
+    async def _prewarm_crops(self, items: list[dict]) -> None:
+        """Make the 320 px cropped thumbnails right after detection, so the feed never waits
+        (a poster crop is cut from the full-resolution video frame by ffmpeg)."""
+        for it in items:
+            await self._idle.wait()  # requests first
+            path = os.path.join(self.media_dir, it["name"])
+            if it["src"] == "still":
+                await self.async_still_thumb({"id": it["id"]}, path, 320)
+            else:
+                full = await self.store.call("file_by_id", it["id"])
+                if full:
+                    await self.async_poster(full, path, 320)
+
     # ------------------------------------------------------------------ background backfill
     async def async_backfill(
         self, enabled: Callable[[], bool], tz_now: Callable[[], float]
@@ -439,7 +504,10 @@ class MediaCache:
             # smart crops after posters (a poster is what gets detected for clips without stills),
             # before remux; the worker is a separate low-priority process
             await self._idle.wait()
+            if await self.smart.async_recrop(self.async_forget_crops):
+                return True  # crop rules changed: recompute from stored boxes first (cheap)
             if await self.smart.async_round(f"p{POSTER_BASE}"):
+                await self._prewarm_crops(self.smart.prewarm)
                 return True
         if not jobs:
             for f in await self._next_batch("remux", since):

@@ -52,8 +52,16 @@ def choose(boxes: list[Box], event_types: list[str]) -> Box | None:
     return max(cands, key=lambda b: (round(b.score, 1), b.area))
 
 
+# Crop tightness. Bump CROP_REV whenever these change: stored crops are recomputed from the
+# stored boxes (no re-detection) and cached cropped thumbnails are redone.
+# rev 1 (0.2.0): margin 0.3, min 0.3 (stills) / 0.45 (posters): too loose (user, 2026-12-14).
+CROP_REV = 2
+MARGIN = 0.12  # around the subject's box
+MIN_FRAC = 0.15  # smallest crop, as a share of the image's short side (no postage stamps)
+
+
 def square_crop(
-    box: Box, w: int, h: int, margin: float = 0.3, min_frac: float = 0.3
+    box: Box, w: int, h: int, margin: float = MARGIN, min_frac: float = MIN_FRAC
 ) -> tuple[int, int, int, int]:
     """A square in pixels around `box` (+margin), at least min_frac of the short side, inside the image."""
     bx0, by0, bx1, by1 = box.x0 * w, box.y0 * h, box.x1 * w, box.y1 * h
@@ -67,7 +75,7 @@ def square_crop(
 
 
 def normalized_crop(
-    boxes: list[Box], event_types: list[str], w: int, h: int, min_frac: float = 0.3
+    boxes: list[Box], event_types: list[str], w: int, h: int, min_frac: float = MIN_FRAC
 ) -> tuple[float, ...] | None:
     """The stored crop: (x0, y0, x1, y1) in 0..1 of the image, or None for "show the full frame"."""
     best = choose(boxes, event_types)

@@ -5,6 +5,8 @@ export interface Thumb {
   id: number;
   kind: "still" | "poster";
   src: string;
+  /** Smart-crop status (absent when smart crops are off). */
+  crop?: "pending" | "crop" | "none" | "error";
 }
 
 export interface VgEvent {
@@ -66,6 +68,8 @@ export interface CardConfig {
   show_motion?: boolean;
   /** Show the big title (default false: calendar and trash go into the filter bar). */
   show_title?: boolean;
+  /** Small badge on each thumbnail: analysis waiting / cropped / nothing found (default true). */
+  show_crop_status?: boolean;
   language?: "auto" | "fr" | "en";
   debug?: boolean;
 }

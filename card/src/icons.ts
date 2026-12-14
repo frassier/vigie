@@ -5,7 +5,10 @@ import {
   mdiCalendarMonthOutline,
   mdiCar,
   mdiCctv,
+  mdiCheck,
   mdiChevronDown,
+  mdiCropFree,
+  mdiTimerSandEmpty,
   mdiChevronLeft,
   mdiChevronRight,
   mdiChevronUp,
@@ -84,6 +87,14 @@ export const TYPE_ICON: Record<string, string> = {
   visitor: mdiDoorbell,
   // not mdiMotionSensor: its running figure looked like "Personne" (user, 2026-12-14)
   motion: mdiMotion,
+};
+
+/** Smart-crop status badges on thumbnails. */
+export const CROP_ICON: Record<string, string> = {
+  pending: mdiTimerSandEmpty, // not analysed yet
+  crop: mdiCropFree, // cropped on the detected subject
+  none: mdiCheck, // analysed: nothing relevant, the full frame is shown
+  error: mdiAlertCircleOutline, // couldn't be analysed
 };
 
 export function icon(path: string, size = 24) {

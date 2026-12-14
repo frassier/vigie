@@ -41,6 +41,7 @@ height: 800px                   # default: full height in a Panel view, else 80v
 page_size: 40                   # events per page, 10-200
 sync_url: true                  # keep filters in the address (#vigie=…), shareable and bookmarkable
 language: auto                  # auto | fr | en
+show_crop_status: true          # badge per thumbnail: waiting / cropped / nothing found (smart crops)
 debug: false                    # debug overlay (also: tap a day heading 5 times, or the title if shown)
 ```
 

@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS journal(
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS detections(
   file_id INTEGER PRIMARY KEY, model TEXT NOT NULL, at INTEGER NOT NULL, ms INTEGER,
-  boxes TEXT, crop TEXT, error TEXT);
+  boxes TEXT, crop TEXT, error TEXT, w INTEGER, h INTEGER, crop_rev INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ev_feed ON events(state, ts DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ev_day ON events(state, day);
 CREATE INDEX IF NOT EXISTS ev_loc ON events(state, location, ts DESC);
@@ -114,6 +114,14 @@ class VigieDB:
         cols = {r[1] for r in c.execute("PRAGMA table_info(files)")}
         if "orig_name" not in cols:  # dev DBs created before the column existed
             c.execute("ALTER TABLE files ADD COLUMN orig_name TEXT")
+        dcols = {r[1] for r in c.execute("PRAGMA table_info(detections)")}
+        for col, decl in (
+            ("w", "INTEGER"),
+            ("h", "INTEGER"),
+            ("crop_rev", "INTEGER NOT NULL DEFAULT 1"),
+        ):
+            if col not in dcols:  # 0.2.0 databases: crops made with rev 1, no image size
+                c.execute(f"ALTER TABLE detections ADD COLUMN {col} {decl}")
         if self.meta("schema_version") is None:
             self.set_meta("schema_version", str(SCHEMA_VERSION))
 
@@ -580,7 +588,12 @@ class VigieDB:
         q = ",".join("?" * len(ids))
         for r in self.conn.execute(
             f"SELECT id, name, kind, ts, types, size, duration, width, height, codec, codec_tag,"
-            f" moov_first, flags, event_id FROM files WHERE event_id IN ({q}) AND state='active'"
+            f" moov_first, flags, event_id,"
+            # smart crop state per file: NULL = not analysed yet
+            f" (SELECT CASE WHEN d.error IS NOT NULL THEN 'error'"
+            f"  WHEN d.crop IS NOT NULL THEN 'crop' ELSE 'none' END"
+            f"  FROM detections d WHERE d.file_id = files.id) AS detect"
+            f" FROM files WHERE event_id IN ({q}) AND state='active'"
             f" ORDER BY kind, ts, id",
             ids,
         ):
@@ -857,13 +870,49 @@ class VigieDB:
         ).fetchone()[0]
 
     def detect_put(self, rows: list[tuple]) -> None:
-        """rows: (file_id, model, at, ms, boxes_json, crop_text, error)."""
+        """rows: (file_id, model, at, ms, boxes_json, crop_text, error, w, h, crop_rev)."""
         with self.conn:
             self.conn.executemany(
-                "INSERT OR REPLACE INTO detections(file_id, model, at, ms, boxes, crop, error)"
-                " VALUES(?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO detections"
+                "(file_id, model, at, ms, boxes, crop, error, w, h, crop_rev)"
+                " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
+
+    def recrop_candidates(self, rev: int, limit: int) -> list[dict]:
+        """Detections whose crop was made with older crop rules (boxes kept: no re-detection)."""
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT d.file_id, d.boxes, d.crop, d.w, d.h, f.kind, f.name, f.event_id,"
+                " f.width AS fw, f.height AS fh, e.types"
+                " FROM detections d JOIN files f ON f.id = d.file_id"
+                " JOIN events e ON e.id = f.event_id"
+                " WHERE d.crop_rev < ? AND d.error IS NULL AND f.state='active' LIMIT ?",
+                (rev, limit),
+            )
+        ]
+
+    def recrop_put(self, rows: list[tuple]) -> None:
+        """rows: (crop_text, w, h, rev, file_id)."""
+        with self.conn:
+            self.conn.executemany(
+                "UPDATE detections SET crop=?, w=?, h=?, crop_rev=? WHERE file_id=?", rows
+            )
+
+    def cache_crop_rows(self, fids: list[int]) -> list[dict]:
+        """Cached cropped thumbnails (variants ending in 'c') of these files."""
+        if not fids:
+            return []
+        q = ",".join("?" * len(fids))
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT file_id, variant, path FROM cache WHERE file_id IN ({q})"
+                " AND variant LIKE '%c'",
+                fids,
+            )
+        ]
 
     def detect_crop(self, file_id: int) -> tuple[float, float, float, float] | None:
         row = self.conn.execute(

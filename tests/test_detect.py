@@ -10,7 +10,13 @@ import sys
 import numpy as np
 import pytest
 
-from custom_components.vigie.detect.crop import Box, choose, normalized_crop, square_crop
+from custom_components.vigie.detect.crop import (
+    MIN_FRAC,
+    Box,
+    choose,
+    normalized_crop,
+    square_crop,
+)
 
 HERE = os.path.dirname(__file__)
 DETECT = os.path.join(HERE, "..", "custom_components", "vigie", "detect")
@@ -99,10 +105,23 @@ def test_square_crop_is_square_inside_and_contains_the_box():
         x0, y0, x1, y1 = square_crop(box, w, h)
         assert x1 - x0 == y1 - y0 <= h
         assert x0 >= 0 and y0 >= 0 and x1 <= w and y1 <= h
-        assert x1 - x0 >= int(0.3 * h) - 1  # never a postage stamp
+        assert x1 - x0 >= int(MIN_FRAC * h) - 1  # never a postage stamp
         bx0, by0, bx1, by1 = box.x0 * w, box.y0 * h, box.x1 * w, box.y1 * h
         if bx1 - bx0 <= h and by1 - by0 <= h:  # the box fits in a square: it's fully inside
             assert x0 <= bx0 + 1 and y0 <= by0 + 1 and x1 >= bx1 - 1 and y1 >= by1 - 1
+
+
+def test_crop_is_tight_around_the_subject():
+    """User, 2026-12-14: crops weren't tight enough. A person 40% of the frame tall gets a crop
+    barely bigger than them (12% margin), not half the picture."""
+    person = Box("person", 0.9, 0.45, 0.4, 0.55, 0.8)  # 0.1 x 0.4 of a 1920x1080 frame
+    x0, _, x1, _ = square_crop(person, 1920, 1080)
+    side = x1 - x0
+    assert side <= 0.4 * 1080 * 1.13
+    assert side >= 0.4 * 1080  # the whole person fits
+    small = Box("cat", 0.9, 0.5, 0.5, 0.52, 0.52)  # tiny: the minimum size applies
+    s0, _, s1, _ = square_crop(small, 1920, 1080)
+    assert s1 - s0 == round(MIN_FRAC * 1080)
 
 
 def test_normalized_crop_round_trip():

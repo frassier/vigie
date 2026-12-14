@@ -150,12 +150,22 @@ test("P7: thumbnail weight and count before the first scroll", async ({ page }) 
   await openSignedIn(page, "/dashboard-cameras/fil-actualite");
   await expect(card(page).locator(".ev").first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2500);
+  // thumbnails of the rows that are (even partly) on screen: nothing beyond them may load
+  const onScreen = await card(page).evaluate((h) => {
+    const vh = window.innerHeight;
+    return [...h.shadowRoot!.querySelectorAll(".ev")]
+      .filter((e) => { const r = e.getBoundingClientRect(); return r.top < vh && r.bottom > 0; })
+      .reduce((n, e) => n + e.querySelectorAll(".thumb img").length, 0);
+  });
   const max = Math.max(...thumbs.map((t) => t.bytes));
-  const data = { requests: thumbs.length, max_kb: +(max / 1024).toFixed(1),
+  const data = { requests: thumbs.length, on_screen: onScreen, max_kb: +(max / 1024).toFixed(1),
                  avg_kb: +(thumbs.reduce((a, t) => a + t.bytes, 0) / thumbs.length / 1024).toFixed(1),
                  all_width_320: thumbs.every((t) => t.url.includes("width=320")) };
   save("p7_thumbs", data);
   expect(data.all_width_320).toBe(true);
   expect(max).toBeLessThanOrEqual(25 * 1024);
-  expect(thumbs.length).toBeLessThanOrEqual(12);
+  // P7 (rev. 2026-12-14): only what's on screen loads. A fixed "≤ 12" depended on how many
+  // stills the top events happen to have; the tests themselves change that while they run.
+  expect(thumbs.length).toBeLessThanOrEqual(onScreen);
+  expect(new Set(thumbs.map((t) => t.url.split("?")[0])).size).toBe(thumbs.length); // no duplicates
 });

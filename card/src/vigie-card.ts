@@ -5,7 +5,7 @@ import { Api, type SubMessage } from "./api";
 import { Diag } from "./diag";
 import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
-import { I, TYPE_ICON, icon, namedIcon } from "./icons";
+import { CROP_ICON, I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./calendar";
 import { encodeFilters, loadFilters, saveFilters, writeHash } from "./filters";
 import "./player";
@@ -20,16 +20,19 @@ import {
   type Filters,
   type Hass,
   type ServerConfig,
+  type Thumb,
   type TypeKey,
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const EDITOR = {
   fr: {
     title: "Titre", show_title: "Afficher le titre de la carte",
     show_title_help: "Masqué : le calendrier et la corbeille passent dans la barre des filtres (idéal quand la carte a sa propre page).",
+    show_crop_status: "Indicateur d'analyse sur les miniatures",
+    show_crop_status_help: "Sablier : pas encore analysée · cadre : recadrée sur le sujet · coche : rien à recadrer.",
     theme: "Thème", theme_netatmo: "Netatmo (sombre)", theme_ha: "Thème de Home Assistant",
     layout: "Disposition", auto: "Automatique", layout_phone: "Une colonne", layout_split: "Deux volets",
     layout_help: "Automatique : deux volets à partir de 720 px de large.",
@@ -43,6 +46,8 @@ const EDITOR = {
   en: {
     title: "Title", show_title: "Show the card title",
     show_title_help: "Hidden: the calendar and trash buttons move into the filter bar (best when the card has its own page).",
+    show_crop_status: "Analysis badge on thumbnails",
+    show_crop_status_help: "Hourglass: not analysed yet · frame: cropped on the subject · check: nothing to crop on.",
     theme: "Theme", theme_netatmo: "Netatmo (dark)", theme_ha: "Home Assistant theme",
     layout: "Layout", auto: "Automatic", layout_phone: "One column", layout_split: "Two panes",
     layout_help: "Automatic: two panes from 720 px wide.",
@@ -157,6 +162,9 @@ export class VigieCard extends LitElement {
         { type: "grid", name: "", schema: [
           { name: "show_motion", selector: { boolean: {} } },
           { name: "sync_url", selector: { boolean: {} } },
+        ] },
+        { type: "grid", name: "", schema: [
+          { name: "show_crop_status", selector: { boolean: {} } },
         ] },
         { type: "grid", name: "", schema: [
           { name: "language", selector: { select: { mode: "dropdown", options: [
@@ -1230,7 +1238,16 @@ export class VigieCard extends LitElement {
         role=${scroll ? "group" : nothing} aria-label=${scroll ? this.t("thumbs.label", { n: ev.thumbs.length }) : nothing}
         >${ev.thumbs.map((th) => html`<div class="thumb">
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
-          @error=${(e: Event) => this.onThumbError(e, ev.key)} /></div>`)}</div>`;
+          @error=${(e: Event) => this.onThumbError(e, ev.key)} />${this.renderCropStatus(th)}</div>`)}</div>`;
+  }
+
+  /** Smart-crop status badge: hourglass = not analysed yet, frame = cropped on the subject,
+   *  full image = analysed, nothing to crop on, alert = the image couldn't be analysed. */
+  private renderCropStatus(th: Thumb) {
+    if (!th.crop || this.config.show_crop_status === false) return nothing;
+    const label = this.t(`crop.${th.crop}`);
+    return html`<span class="cs cs-${th.crop}" role="img" aria-label=${label} title=${label}>${icon(
+      CROP_ICON[th.crop], 13)}</span>`;
   }
 
   private thumbRetried = new Set<string>();

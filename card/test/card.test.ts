@@ -1,3 +1,4 @@
+import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import "../src/vigie-card";
 
@@ -72,6 +73,22 @@ describe("Lovelace API", () => {
     expect(root.querySelector(".titlebar .tools button[aria-expanded]")).not.toBeNull();
     expect(root.querySelector(".filterbar")).toBeNull();
     c.remove();
+  });
+  it("shows a smart-crop status badge per thumbnail, unless turned off", () => {
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card" });
+    const host = document.createElement("div");
+    for (const state of ["pending", "crop", "none", "error"]) {
+      render(c.renderCropStatus({ id: 1, kind: "still", src: "/x", crop: state }), host);
+      const badge = host.querySelector(`.cs.cs-${state}`)!;
+      expect(badge).not.toBeNull();
+      expect(badge.getAttribute("aria-label")).toBeTruthy();
+    }
+    render(c.renderCropStatus({ id: 1, kind: "still", src: "/x" }), host); // smart crops off
+    expect(host.querySelector(".cs")).toBeNull();
+    c.setConfig({ type: "custom:vigie-card", show_crop_status: false });
+    render(c.renderCropStatus({ id: 1, kind: "still", src: "/x", crop: "crop" }), host);
+    expect(host.querySelector(".cs")).toBeNull();
   });
   it("asks for the full width", () => {
     const c = make();

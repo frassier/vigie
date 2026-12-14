@@ -254,7 +254,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
         if settings.smart_crop:
             from .smartcrop import SmartCrop
 
-            cache.smart = SmartCrop(store, settings.media_dir, on_changes, runtime.record_error)
+            cache.smart = SmartCrop(
+                store,
+                settings.media_dir,
+                on_changes,
+                runtime.record_error,
+                executor=hass.async_add_executor_job,
+            )
         entry.async_create_background_task(
             hass,
             cache.async_backfill(lambda: True, time.time),

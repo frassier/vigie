@@ -455,7 +455,7 @@ Each line is checked by an automated test or script whose results are logged in 
 | P4 | Background index of 50,000 files | Doesn't block HA: max loop stall < 50 ms and p99 stall within 10 ms of idle during the build; the name pass completes in < 60 s and the probe pass in < 5 min on the dev box | pytest benchmark (`tests/bench`) with a loop-lag monitor, asyncio debug mode off |
 | P5 | Incremental update | **< 1 s** p95 from the file's close-write to the `added` push on the websocket, over 100 files | pytest + an e2e script in the dev HA |
 | P6 | Query speed | `vigie/events` p95 < 30 ms and `vigie/days` for 13 months < 50 ms, at 50,000 files | pytest benchmark |
-| P7 | Thumbnail weight | ≤ 25 KB each at 320 px; at most 12 thumbnail requests before first scroll | e2e network log |
+| P7 | Thumbnail weight | ≤ 25 KB each at 320 px. Before the first scroll, only the thumbnails of rows on screen load (none beyond, none twice). This was "at most 12 requests" until 2026-12-14; that count depended on how many stills the top events have, not on the card. | e2e network log |
 | P8 | One video | At most 1 `<video>` with a `src` attached at any time | e2e assertion while opening 5 events in a row |
 | P9 | States | Loading, indexing, every empty state, connection lost, integration missing, error, media error each rendered and screenshotted at both sizes | e2e with fault injection |
 | P10 | Error messages | Every backend error key has a French and an English message; there are no raw exception strings in the UI | Unit test over the key list + e2e |
