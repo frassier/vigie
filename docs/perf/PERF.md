@@ -40,14 +40,42 @@ Measured end to end through the real WebSocket API: a hass test client, JSON, an
 ## P3: card bundle, 2026-12-14
 | Measure | Target | Result |
 |---|---|---|
-| `vigie-card.js` gzipped (Lit + `@lit-labs/virtualizer` + inline MDI icons) | < 100 KB (target 45 KB) | **32.4 KB** (113.7 KB raw) |
+| `vigie-card.js` gzipped (Lit + custom windowing + inline MDI icons) | < 100 KB (target 45 KB) | **23.5 KB** (75 KB raw). It was 32.4 KB with `@lit-labs/virtualizer`. |
+
+## P1: first events visible, 2026-12-14
+Chrome, 390×844, **4× CPU throttle**, dev HA with the 50k set. Measured from the card's `connectedCallback` to the first event rows painted (rAF after render), 10 runs.
+| Target | p50 | p75 | max |
+|---|---|---|---|
+| < 500 ms (p75) | 85 ms | **91 ms** | 102 ms |
+
+## P2: smooth scrolling, 2026-12-14
+The scripted flinging repeats flings from 6,000 px/s with iOS-like deceleration (×0.998/ms), relaunching under 300 px/s, for 60 s. Measurement starts **after loading 3 months (9,160 events)**, from the middle of the list. Chrome in Docker uses software GPU raster.
+| Run | Target | fps | frames > 33 ms |
+|---|---|---|---|
+| 4× CPU throttle | ≥ 55 fps, < 5% | **60** | **0.2%** |
+| 1× | | 60 | 0% |
+
+How we got there:
+1. **Maximum-speed scroll test.** The first test held 400 px/frame (24,000 px/s) for 90 s, which no thumb does: 18 fps at 4×. Replaced by the decaying flings above.
+2. **Layout thrash.** A CPU profile showed `onFeedScroll` reading `scrollTop` and forcing layout every frame. Removed.
+3. **`@lit-labs/virtualizer` degraded with list length.** Near the top it gave 54 fps / 7.5% long frames; deep in 9,160 events, 33–39 fps / 24%. A Chrome trace showed ResizeObserver callbacks at 608 ms per 10 s (103 ms near the top), from re-estimating sizes.
+4. **Replaced by exact windowing** (`card/src/window.ts`):
+   - fixed CSS row heights (day 72 px, event 162 px or 66 px) and prefix-sum offsets
+   - one `scrollTop` read per animation frame, and O(log n) range lookup
+   - only the expanded row measured
+
+   Result: 60 fps / 0.2% at 4×, with a 9 KB smaller bundle.
+5. **Eager image loading was tried and reverted.** It broke P7 (20 requests).
+
+## Deep scroll
+Scrolling to the end loads all **50,017** events and shows "Mercredi 1 janvier 2020" and the year-2000 odd case: 19 s with `page_size: 200`.
 
 ## P7: thumbnails, 2026-12-14
 Chrome, dev HA with the 50k set, first screen of the feed, no scrolling.
 | Measure | Target | Result |
 |---|---|---|
-| Thumbnail requests before the first scroll | ≤ 12 | **11** (phone) / **10** (desktop) |
-| Largest 320 px thumbnail | ≤ 25 KB | **7.9 KB** (average 3.4 KB) |
+| Thumbnail requests before the first scroll | ≤ 12 | **7** with custom windowing (11 with the virtualizer) |
+| Largest 320 px thumbnail | ≤ 25 KB | **7.9 KB** (average 3.8 KB) |
 
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.

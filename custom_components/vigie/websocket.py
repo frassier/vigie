@@ -197,6 +197,8 @@ async def ws_config(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("limit", default=40): vol.All(int, vol.Range(min=1, max=MAX_LIMIT)),
         vol.Exclusive("before", "cursor"): str,
         vol.Exclusive("after", "cursor"): str,
+        # re-sign the thumbnails of specific events (the card refreshes expiring links)
+        vol.Exclusive("keys", "cursor"): vol.All([str], vol.Length(min=1, max=MAX_LIMIT)),
         **_FILTER_SCHEMA,
     }
 )
@@ -213,7 +215,10 @@ async def ws_events(hass: HomeAssistant, connection, msg) -> None:
     except vol.Invalid:
         connection.send_error(msg["id"], "invalid_format", "bad cursor")
         return
-    rows, more = await rt.store.call("list_events", _filters(msg), msg["limit"], before, after)
+    if "keys" in msg:
+        rows, more = await rt.store.call("events_by_keys", msg["keys"]), False
+    else:
+        rows, more = await rt.store.call("list_events", _filters(msg), msg["limit"], before, after)
     events = await Presenter(hass, rt, connection).events(rows)
     connection.send_result(
         msg["id"],

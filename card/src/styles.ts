@@ -121,7 +121,13 @@ export const styles = css`
     width: 100%;
   }
 
-  .ev { position: relative; width: 100%; padding: 0 0 18px; outline: none; }
+  /* Windowing (src/window.ts): row heights are exact, so these values must match H_* there. */
+  .spacer { position: relative; width: 100%; }
+  .slot { position: absolute; top: 0; left: 0; right: 0; contain: layout style; }
+  .ev { position: relative; width: 100%; padding: 0 0 18px; outline: none; contain: layout paint style; }
+  .ev:not(.expanded) { height: 162px; overflow: hidden; }
+  .ev.bare:not(.expanded) { height: 66px; }
+  .dayhead { height: 72px; contain: layout paint style; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ev.expanded, .ev.selected { background: var(--vg-surface); }
   .ev.menuopen { background: var(--vg-raised); }
   .ev.fresh { animation: fresh 1.6s ease-out; }
@@ -137,10 +143,11 @@ export const styles = css`
   }
   .badge {
     width: var(--vg-badge); height: var(--vg-badge); border-radius: 50%; display: grid; place-items: center;
-    background: var(--b-bg); color: var(--b-fg); box-shadow: 0 0 0 2px var(--vg-bg);
+    background: var(--b-bg) padding-box; color: var(--b-fg); border: 2px solid var(--vg-bg);
+    margin: -2px; /* the ring sits outside the 33 px disc, like Netatmo's gap */
   }
-  .ev.expanded .badge, .ev.selected .badge { box-shadow: 0 0 0 2px var(--vg-surface); }
-  .badge + .badge { margin-top: -12px; }
+  .ev.expanded .badge, .ev.selected .badge { border-color: var(--vg-surface); }
+  .badge + .badge { margin-top: -16px; }
   .badge .i { width: var(--vg-badge-icon); height: var(--vg-badge-icon); }
   .t-person { --b-bg: var(--vg-person-bg); --b-fg: var(--vg-person); --chip-bg: var(--vg-person-bg); --chip-fg: var(--vg-person); }
   .t-car { --b-bg: var(--vg-car-bg); --b-fg: var(--vg-car); --chip-bg: var(--vg-car-bg); --chip-fg: var(--vg-car); }
@@ -161,9 +168,10 @@ export const styles = css`
   .actions .iconbtn .i { width: 24px; height: 24px; }
 
   .thumbs {
-    display: flex; gap: var(--vg-gap); overflow-x: auto; scroll-snap-type: x mandatory;
-    scrollbar-width: none; padding: 14px var(--vg-gutter) 0 var(--vg-text-x);
+    display: flex; gap: var(--vg-gap); overflow: hidden;
+    padding: 14px var(--vg-gutter) 0 var(--vg-text-x);
   }
+  .thumbs.scroll { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .thumbs::-webkit-scrollbar { display: none; }
   .ev.expanded .thumbs { padding-left: var(--vg-gutter); padding-top: 10px; }
   .thumb {

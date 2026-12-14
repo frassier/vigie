@@ -546,6 +546,18 @@ class VigieDB:
             )
         ]
 
+    def events_by_keys(self, keys: list[str]) -> list[dict]:
+        if not keys:
+            return []
+        q = ",".join("?" * len(keys))
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT * FROM events WHERE key IN ({q}) AND state='active' ORDER BY ts DESC, id DESC",
+                keys,
+            )
+        ]
+
     def event_by_key(self, key: str) -> dict | None:
         r = self.conn.execute(
             "SELECT * FROM events WHERE key=? AND state='active'", (key,)

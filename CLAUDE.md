@@ -119,6 +119,11 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Dev DB volume.** The dev HA keeps `/config/vigie` (the index DB) on a Docker volume. On the Windows bind mount, SQLite made the name pass about 25× slower: 5% after 45 s, against all 66,597 files in about 30 s on the volume. The user's server has native ext4, but a slow `/config` disk (NAS/SD) would slow indexing, so this goes on the user checklist.
 - 2026-12-14: **Dev HA setup.** The dev HA's Vigie entry is created through the real config flow by `tools/dev/setup_entry.py`, which is idempotent.
 
+- 2026-12-14: **Virtualization.** `@lit-labs/virtualizer` was replaced by our own exact windowing (`card/src/window.ts`). The virtualizer lost smoothness as the list grew (ResizeObserver churn); ours holds 60 fps at 4× deep in 9,160 events and saves 9 KB gz. **Rule:** collapsed row heights are fixed in CSS (`.ev` 162/66 px, `.dayhead` 72 px) and must match `H_*` in `window.ts`. Only the expanded row is measured.
+- 2026-12-14: **Thumbnails stay `loading="lazy"`.** Eager loading doubled the requests before the first scroll (P7).
+- 2026-12-14: **Icons** are inline `@mdi/js` paths, not `ha-icon`: no icon-set download before the first paint.
+- 2026-12-14: **P2 method.** Realistic decaying flings (6,000 px/s, ×0.998/ms), measured inside an already-loaded 3-month list. Details in PERF.md.
+
 ## How to run things (devbox)
 Run these from the repo root on Windows:
 - **Containers:** `docker compose -f dev/compose.yaml up -d` (ha + devbox). The HA UI is at http://localhost:8124; log in with `HA_ADMIN_USER` / `HA_ADMIN_PASS` from `dev/.env.test`.

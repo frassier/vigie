@@ -109,6 +109,15 @@ async def test_pagination_no_gaps_while_events_arrive(hass, loaded, hass_ws_clie
     assert r2["result"]["events"][0]["time"] == "23:59"
 
 
+async def test_refresh_by_keys(hass, loaded, hass_ws_client):
+    ws = await hass_ws_client(hass)
+    first = (await call(ws, type="vigie/events", limit=3))["result"]["events"]
+    keys = [e["key"] for e in first]
+    r = await call(ws, type="vigie/events", keys=[*keys, "unknown"])
+    assert [e["key"] for e in r["result"]["events"]] == keys
+    assert all("authSig=" in t["src"] for e in r["result"]["events"] for t in e["thumbs"])
+
+
 async def test_filters(hass, loaded, hass_ws_client):
     ws = await hass_ws_client(hass)
 

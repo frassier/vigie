@@ -1,12 +1,13 @@
-import { virtualize } from "@lit-labs/virtualizer/virtualize.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { Api, type SubMessage } from "./api";
 import { Diag } from "./diag";
 import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { I, TYPE_ICON, icon, namedIcon } from "./icons";
 import { styles, tokens } from "./styles";
+import { H_DAY, H_EVENT, H_EVENT_BARE, buildOffsets, indexAt, visibleRange } from "./window";
 import {
   TYPE_KEYS,
   type CardConfig,
@@ -120,6 +121,9 @@ export class VigieCard extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.ro?.disconnect();
+    this.feedRO?.disconnect();
+    this.rowRO?.disconnect();
+    this.observedFeed = undefined;
     void this.unsub?.().catch(() => undefined);
     this.unsub = undefined;
     this.started = false;
@@ -133,7 +137,10 @@ export class VigieCard extends LitElement {
     this.classList.toggle("light", theme === "ha" && this.hass?.themes?.darkMode === false);
   }
 
-  protected updated() {
+  protected updated(changed: PropertyValues) {
+    this.observeFeed();
+    if (changed.has("events") || changed.has("load")) this.updateRange();
+    if (changed.has("expanded")) this.observeExpanded();
     if (!this.diag.marks.first_events && this.events.length && this.renderRoot.querySelector(".ev")) {
       requestAnimationFrame(() => {
         if (this.diag.marks.first_events) return;
@@ -278,7 +285,7 @@ export class VigieCard extends LitElement {
 
   private showPending() {
     this.pending = 0;
-    this.feed?.scrollTo({ top: 0 });
+    this.scrollToIndex(0, "start");
     void this.reload();
   }
 
@@ -292,17 +299,147 @@ export class VigieCard extends LitElement {
     return l === "split" || (l === "auto" && this.width >= SPLIT_MIN);
   }
 
-  private items(): FeedItem[] {
-    const out: FeedItem[] = [];
+  private memo?: {
+    events: VgEvent[]; expanded?: string; measured: number; split: boolean;
+    items: FeedItem[]; lastOfDay: Set<string>; offsets: Float64Array; index: Map<string, number>;
+  };
+  private expandedH = 0; // measured height of the expanded row (0 = not measured yet)
+  private measuredVersion = 0;
+
+  private rowHeight(it: FeedItem): number {
+    if (it.kind === "day") return H_DAY;
+    if (!this.split && it.ev.key === this.expanded) return this.expandedH || 560;
+    return it.ev.thumbs.length ? H_EVENT : H_EVENT_BARE;
+  }
+
+  /** Day headers + events + exact offsets; rebuilt only when inputs change (O(n)). */
+  private feedModel() {
+    const m = this.memo;
+    if (m && m.events === this.events && m.expanded === this.expanded
+        && m.measured === this.measuredVersion && m.split === this.split) return m;
+    const items: FeedItem[] = [];
+    const lastOfDay = new Set<string>();
     let day = "";
+    let prev: VgEvent | undefined;
     for (const ev of this.events) {
       if (ev.day !== day) {
+        if (prev) lastOfDay.add(prev.key);
         day = ev.day;
-        out.push({ kind: "day", id: `d-${day}`, day });
+        items.push({ kind: "day", id: `d-${day}`, day });
       }
-      out.push({ kind: "event", id: `e-${ev.key}`, ev });
+      items.push({ kind: "event", id: `e-${ev.key}`, ev });
+      prev = ev;
     }
-    return out;
+    if (prev) lastOfDay.add(prev.key);
+    const offsets = buildOffsets(items.map((it) => this.rowHeight(it)));
+    const index = new Map<string, number>();
+    items.forEach((it, i) => { if (it.kind === "event") index.set(it.ev.key, i); });
+    this.memo = { events: this.events, expanded: this.expanded, measured: this.measuredVersion,
+                  split: this.split, items, lastOfDay, offsets, index };
+    return this.memo;
+  }
+
+  // ------------------------------------------------------------------ windowing
+  @state() private range = { first: 0, last: 12 };
+  private viewH = 800;
+  private rafPending = false;
+  private feedRO?: ResizeObserver;
+  private rowRO?: ResizeObserver;
+
+  private onScroll = () => {
+    if (this.rafPending) return;
+    this.rafPending = true;
+    requestAnimationFrame(() => {
+      this.rafPending = false;
+      this.updateRange();
+    });
+  };
+
+  /** One scrollTop read per frame, before any DOM write of the frame: no layout thrash. */
+  private updateRange() {
+    const feed = this.feed;
+    if (!feed) return;
+    const top = feed.scrollTop;
+    const { items, offsets } = this.feedModel();
+    const r = visibleRange(offsets, top, this.viewH);
+    if (r.first !== this.range.first || r.last !== this.range.last) this.range = r;
+    const s = top > 4;
+    if (s !== this.scrolled) this.scrolled = s;
+    if (!s && this.pending) this.showPending();
+    const at = items[indexAt(offsets, top + 1)];
+    if (at) {
+      const d = at.kind === "day" ? at.day : at.ev.day;
+      if (d !== this.topDay) this.topDay = d;
+    }
+    if (r.last >= items.length - 8) void this.loadMore();
+    const first = indexAt(offsets, top);
+    const last = indexAt(offsets, top + this.viewH);
+    const visible: VgEvent[] = [];
+    for (let i = first; i <= last; i++) {
+      const x = items[i];
+      if (x?.kind === "event") visible.push(x.ev);
+    }
+    void this.refreshThumbs(visible);
+  }
+
+  /** Scroll so that row i is visible (keyboard, calendar, live insert). */
+  private scrollToIndex(i: number, align: "start" | "nearest" = "nearest") {
+    const feed = this.feed;
+    if (!feed) return;
+    const { offsets } = this.feedModel();
+    const top = offsets[i];
+    const bottom = offsets[i + 1];
+    if (align === "start" || top < feed.scrollTop) feed.scrollTop = top;
+    else if (bottom > feed.scrollTop + this.viewH) feed.scrollTop = bottom - this.viewH;
+  }
+
+  private observeFeed() {
+    const feed = this.feed;
+    if (!feed || feed === this.observedFeed) return;
+    this.observedFeed = feed;
+    this.feedRO?.disconnect();
+    this.feedRO = new ResizeObserver((e) => {
+      this.viewH = Math.round(e[0].contentRect.height) || this.viewH;
+      this.updateRange();
+    });
+    this.feedRO.observe(feed);
+  }
+  private observedFeed?: HTMLElement;
+
+  /** Measure the expanded row (the only row whose height isn't known in advance). */
+  private observeExpanded() {
+    this.rowRO?.disconnect();
+    if (!this.expanded || this.split) return;
+    const el = this.renderRoot.querySelector<HTMLElement>(`.slot[data-key="${this.expanded}"] > .ev`);
+    if (!el) return;
+    this.rowRO = new ResizeObserver(() => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h && Math.abs(h - this.expandedH) > 1) {
+        this.expandedH = h;
+        this.measuredVersion++;
+        this.requestUpdate();
+      }
+    });
+    this.rowRO.observe(el);
+  }
+
+  private refreshing = false;
+
+  /** Signed thumbnail links expire: refresh the visible ones a few minutes before. */
+  private async refreshThumbs(visible: VgEvent[]) {
+    const soon = Date.now() / 1000 + 300;
+    const keys = visible.filter((e) => e.thumbs.length && e.thumbs_exp < soon).map((e) => e.key);
+    if (!keys.length || this.refreshing) return;
+    this.refreshing = true;
+    try {
+      const page = await this.api.refresh(keys.slice(0, 200));
+      const fresh = new Map(page.events.map((e) => [e.key, e]));
+      this.events = this.events.map((e) => fresh.get(e.key) ?? e);
+    } catch (err) {
+      this.diag.error("refresh_thumbs", err);
+    } finally {
+      this.refreshing = false;
+    }
   }
 
   private locName(key: string) {
@@ -314,26 +451,12 @@ export class VigieCard extends LitElement {
   }
 
   // ------------------------------------------------------------------ interactions
-  private onFeedScroll = (e: Event) => {
-    const top = (e.target as HTMLElement).scrollTop;
-    const s = top > 4;
-    if (s !== this.scrolled) this.scrolled = s;
-    if (!s && this.pending) this.showPending();
-  };
-
-  private onVisibility = (e: Event) => {
-    const { first, last } = e as unknown as { first: number; last: number };
-    const items = this.items();
-    const it = items[Math.max(0, first)];
-    if (it) this.topDay = it.kind === "day" ? it.day : it.ev.day;
-    if (last >= items.length - 8) void this.loadMore();
-  };
-
   private toggle(ev: VgEvent) {
     if (this.split) {
       this.selected = ev.key;
       return;
     }
+    this.expandedH = 0;
     this.expanded = this.expanded === ev.key ? undefined : ev.key;
   }
 
@@ -433,22 +556,18 @@ export class VigieCard extends LitElement {
           : html`<h2>${t("empty.none.title")}</h2><p>${t("empty.none.body")}</p>`}
       </div></div>`;
     }
-    const items = this.items();
-    const lastOfDay = new Set<string>();
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.kind === "event" && (i === items.length - 1 || items[i + 1].kind === "day")) lastOfDay.add(it.ev.key);
-    }
-    return html`<div class="feed" role="feed" aria-busy=${this.loadingMore}
-        @scroll=${this.onFeedScroll} @visibilityChanged=${this.onVisibility}>
-      ${virtualize({
-        scroller: true,
-        items,
-        keyFunction: (it: FeedItem) => it.id,
-        renderItem: (it: FeedItem) => it.kind === "day"
-          ? html`<div class="dayhead" role="heading" aria-level="2">${dayLabel(it.day, today, this.uiLang, t)}</div>`
-          : this.renderEvent(it.ev, lastOfDay.has(it.ev.key)),
-      })}
+    const { items, lastOfDay, offsets } = this.feedModel();
+    const first = Math.min(this.range.first, items.length - 1);
+    const last = Math.min(this.range.last, items.length - 1);
+    const win = first <= last ? items.slice(first, last + 1) : [];
+    return html`<div class="feed" role="feed" aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
+      <div class="spacer" style="height:${offsets[items.length]}px">
+        ${repeat(win, (it) => it.id, (it, j) => html`<div class="slot"
+            style="transform:translateY(${offsets[first + j]}px)" data-key=${it.kind === "event" ? it.ev.key : nothing}>
+          ${it.kind === "day"
+            ? html`<div class="dayhead" role="heading" aria-level="2">${dayLabel(it.day, today, this.uiLang, t)}</div>`
+            : this.renderEvent(it.ev, lastOfDay.has(it.ev.key))}</div>`)}
+      </div>
     </div>`;
   }
 
@@ -467,7 +586,7 @@ export class VigieCard extends LitElement {
     const n = ev.types.length;
     const spineTop = 33 + (n - 1) * 21 + 4;
     const title = eventTitle(ev.types, t);
-    return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""}
+    return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
         ${last ? "last" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
         role="article" aria-label="${title}, ${ev.time}, ${this.locName(ev.location)}" data-key=${ev.key}>
       <div class="spine" style="--spine-top:${spineTop}px"></div>
@@ -491,7 +610,8 @@ export class VigieCard extends LitElement {
 
   private renderThumbs(ev: VgEvent) {
     if (!ev.thumbs.length) return nothing;
-    return html`<div class="thumbs">${ev.thumbs.map((th) => html`<div class="thumb">
+    // only a strip that overflows is a scroll container (each one costs compositing)
+    return html`<div class="thumbs ${ev.thumbs.length > 3 ? "scroll" : ""}">${ev.thumbs.map((th) => html`<div class="thumb">
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
           @error=${(e: Event) => this.onThumbError(e)} /></div>`)}</div>`;
   }

@@ -96,7 +96,12 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
     - The location chips were in the wrong order.
   - P7: 11 requests, max 7.9 KB. Day sections, badges (stacked), title/subtitle, chevron, ⋮, thumbnail row (lazy, async decode, signed `width=320`), timeline line, large title.
   Done when: screenshots match refs 01/02 for layout, sizes, colors and spacing (review notes in the commit), and P7 is logged.
-- [ ] **2.3 Virtualized feed.** Pagination, "large title = current day", sticky behaviour, re-fetching pages with expiring thumbs.
+- [x] **2.3 Virtualized feed.**
+  - P1: p75 91 ms at 4×.
+  - P2: 60 fps / 0.2% long frames at 4×, deep in 3 months.
+  - Deep scroll reaches 2020.
+  - Expiring thumbnails are refreshed per visible event.
+  - Custom windowing replaces `@lit-labs/virtualizer` (see PERF.md). Pagination, "large title = current day", sticky behaviour, re-fetching pages with expiring thumbs.
   Done when: P1 < 500 ms and P2 pass at 50,000 files with the measurements logged, and scrolling 18 months reaches the 2020 event.
 - [ ] 🔎 **Audit D.**
 - [ ] **2.4 Expand + player.** Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
