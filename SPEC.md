@@ -346,6 +346,7 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
   - then `mediaCapabilities.decodingInfo` at the clip's size.
 
   If unsupported, the player shows "Format non pris en charge sur cet appareil" with a "Télécharger" button.
+- **Load timeout.** Spike 1 showed that Chrome without an HEVC decoder never fires `error`: the video just never reaches `loadedmetadata`. So any clip that hasn't reached `loadedmetadata` 8 s after play shows the media error state ("Impossible de lire la vidéo…" + Réessayer / Télécharger), whatever the codec.
 - **Fullscreen:** `requestFullscreen()` on the player box, then `video.webkitEnterFullscreen()` (iPhone), then a CSS pseudo-fullscreen overlay.
 - **Feed loading:**
   - Pages of 40 events.

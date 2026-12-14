@@ -99,5 +99,15 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Commit identity.** Commits are made by `Vigie dev <vigie-dev@localhost>`, a neutral placeholder that keeps the user's identity out of the public repo. Before pushing, the user can keep it or rewrite it (INSTALL.md will say how).
 - 2026-12-14: **Day text on the server.** `day` and `time` strings are computed on the server in HA's time zone, so every client shows the same values.
 
+- 2026-12-14: **linuxserver HA 2026.12.2 ships watchdog 6.0.0** (core pins 7.1.1), Python 3.14.10, Pillow 13, PyAV 19, ffmpeg 8.1. So the manifest declares **no requirements**: watchdog is imported lazily, with polling/reconcile as the fallback. Tests pin watchdog 6.0.0. `pytest-homeassistant==2026.12.2` needs Python ≥ 3.14.2.
+- 2026-12-14: **The 2020 file isn't "odd".** It's a plausible date, so it's shown on 2020-01-01 with no flag. `odd_date` = year < 2015 or more than 1 day in the future.
+- 2026-12-14: **Spike 1 results** (all passed):
+  - Signed links give 206 for `bytes=0-1`, and 401 when expired or unsigned.
+  - H.264 plays and seeks to 80% in Chrome (desktop and phone) and WebKit.
+  - The HEVC `hev1` clip with moov at the end plays in WebKit after the `hvc1` + faststart remux.
+  - Chrome in the container has **no HEVC** (no GPU): `canPlayType` returns "" and the video **never fires `error`**, it just never loads. Hence the 8 s load timeout (SPEC §6.4).
+  - **HA restart verified:** an old link gets 401 and a re-signed one gets 206.
+- 2026-12-14: **Chromium-engine e2e tests use Google Chrome** (`channel: "chrome"`); Playwright's own Chromium has no H.264. WebKit stands in for iOS. Linux WebKit is *not* iOS, so iPhone remains on the user checklist.
+
 ## Status
 - Phases 0–3 are done. **Next: waiting for the user's review of SPEC.md (ROADMAP 3b), then M0 step 0.1.**

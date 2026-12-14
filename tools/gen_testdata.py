@@ -71,19 +71,37 @@ def ff(*args: str) -> None:
         raise RuntimeError(f"ffmpeg failed: {' '.join(cmd)}\n{res.stderr}")
 
 
+def shade(hex_rgb: str, f: float) -> str:
+    v = int(hex_rgb[2:], 16)
+    r, g, b = (v >> 16) & 255, (v >> 8) & 255, v & 255
+    r, g, b = (min(255, int(c * f)) for c in (r, g, b))
+    return f"0x{r:02X}{g:02X}{b:02X}"
+
+
 def scene_filter(cam: Cam, night: bool, idx: int, w: int, h: int, dur: float, clock: bool) -> str:
     """A flat scene with a moving 'subject' and a label, IR-gray at night."""
-    color = "0x30343A" if night else cam.day_rgb
     rnd = random.Random(f"{cam.loc}{night}{idx}")
-    sx, sy = rnd.randint(0, w // 2), rnd.randint(h // 4, h // 2)
-    size = max(12, h // 5)
+    base = "0x6A6E72" if night else cam.day_rgb
+    subj = "0xE6E6E6" if night else "0x23262B"  # IR: bright subject at night
+    sx, sy = rnd.randint(0, w // 2), rnd.randint(h // 5, h // 2)
+    sw, sh = max(10, w // 9), max(18, h // 3)  # a tall "person-like" block
     label = f"{cam.loc.upper()} {'NUIT' if night else 'JOUR'} {idx:02d}"
+    gy = int(h * rnd.uniform(0.55, 0.7))  # ground line
+    wx, ww = rnd.randint(0, w // 2), int(w * rnd.uniform(0.25, 0.45))
+    dx = rnd.randint(0, w - w // 8)
+    boxes = ",".join([
+        f"drawbox=x=0:y={gy}:w={w}:h={h - gy}:color={shade(base, 0.72)}:t=fill",
+        f"drawbox=x={wx}:y=0:w={ww}:h={gy}:color={shade(base, 1.18)}:t=fill",
+        f"drawbox=x={dx}:y={int(gy * 0.45)}:w={w // 9}:h={gy - int(gy * 0.45)}"
+        f":color={shade(base, 0.5)}:t=fill",
+        f"drawbox=x=0:y={gy}:w={w}:h={max(1, h // 90)}:color={shade(base, 0.45)}:t=fill",
+    ])
     parts = [
-        f"color=c={color}:s={w}x{h}:d={dur}:r=10[bg]",
-        f"color=c=0xF2F2F2:s={size}x{size}:d={dur}:r=10[subj]",
-        f"[bg][subj]overlay=x='{sx}+t*{w // 8}':y='{sy}+sin(t*2)*{h // 10}'[v0]",
-        f"[v0]drawtext=fontfile={FONT}:text='{label}':x=8:y=8:fontsize={max(10, h // 12)}"
-        f":fontcolor=white@0.85[v1]",
+        f"color=c={base}:s={w}x{h}:d={dur}:r=10,format=yuv420p,{boxes},noise=alls=5:allf=t[bg]",
+        f"color=c={subj}:s={sw}x{sh}:d={dur}:r=10[subj]",
+        f"[bg][subj]overlay=x='{sx}+t*{w // 10}':y='{sy}+sin(t*2)*{h // 14}'[v0]",
+        f"[v0]drawtext=fontfile={FONT}:text='{label}':x=8:y=8:fontsize={max(9, h // 18)}"
+        f":fontcolor=white@0.8:shadowx=1:shadowy=1[v1]",
     ]
     last = "v1"
     if clock:

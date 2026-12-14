@@ -7,14 +7,14 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
 - [x] **1. Research.** Done when: `docs/research/ha-platform.md` and `docs/research/video-playback.md` are written with sources.
 - [x] **2. Interview.** Done when: INTERVIEW.md is answered (2026-12-14: all defaults).
 - [x] **3. Spec.** Done when: SPEC.md, CLAUDE.md and ROADMAP.md are written.
-- [ ] ⏸ **3b. Spec review by the user.** Done when: the user approves or the requested changes are applied.
+- [x] ⏸ **3b. Spec review by the user.** Done when: the user approves or the requested changes are applied. (Approved 2026-12-14.)
 
 ## M0: foundations and spikes (riskiest parts first)
-- [ ] **0.1 Dev environment.** `dev/compose.yaml` (ha + devbox), devbox Dockerfile (uv Python, Node 22, ffmpeg, git, Playwright Chromium + WebKit), `vigie-media` volume, git init (`core.autocrlf=false`, `.gitattributes` LF), `.gitignore`, first commit.
+- [x] **0.1 Dev environment.** `dev/compose.yaml` (ha + devbox), devbox Dockerfile (uv Python, Node 22, ffmpeg, git, Playwright Chromium + WebKit), `vigie-media` volume, git init (`core.autocrlf=false`, `.gitattributes` LF), `.gitignore`, first commit.
   Done when: `docker compose up -d` serves HA 2026.12.2 at http://localhost:8124 (onboarded by a script with a generated test user stored in git-ignored `dev/.env.test`), `devbox` prints the python/node/ffmpeg/git/playwright versions, and the first commit exists.
 - [ ] **0.2 Test data generator.** `tools/gen_testdata.py` (pool + copies + odd cases + manifest).
   Done when: `--count 50000` fills the volume in < 15 min with deterministic names, the manifest lists every odd case of SPEC §8, and a `--small` profile (2,000 files) exists for quick runs.
-- [ ] **0.3 Spike 1: signed playback with seeking.** Minimal integration: one view + `vigie/sign` + a bare test card.
+- [x] **0.3 Spike 1: signed playback with seeking.** (2026-12-14: all criteria met; the re-sign-once *client logic* itself is built and tested in 2.4.) Minimal integration: one view + `vigie/sign` + a bare test card.
   Done when, in the dev HA:
   - `curl -H "Range: bytes=0-1"` with authSig → 206 and a 2-byte body
   - expired signature → 401
