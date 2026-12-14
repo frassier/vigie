@@ -2959,7 +2959,7 @@ customElements.get("vigie-card") || (customElements.define("vigie-card", b), win
   name: "Vigie",
   description: "Fil d'actualité des caméras (clips Reolink), style Netatmo",
   preview: !1,
-  documentationURL: "https://github.com/OWNER/vigie"
+  documentationURL: "https://github.com/frassier/vigie"
 }), console.info(`%c VIGIE %c ${ge} `, "background:#0b0d12;color:#5aa9f5;font-weight:700", "color:inherit"));
 export {
   b as VigieCard

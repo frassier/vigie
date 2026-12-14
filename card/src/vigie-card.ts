@@ -1256,7 +1256,7 @@ if (!customElements.get("vigie-card")) {
     name: "Vigie",
     description: "Fil d'actualité des caméras (clips Reolink), style Netatmo",
     preview: false,
-    documentationURL: "https://github.com/OWNER/vigie",
+    documentationURL: "https://github.com/frassier/vigie",
   });
   console.info(`%c VIGIE %c ${VERSION} `, "background:#0b0d12;color:#5aa9f5;font-weight:700", "color:inherit");
 }

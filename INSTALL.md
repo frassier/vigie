@@ -63,7 +63,7 @@ The Marketplace (formerly HACS) installs from a public GitHub repository. Nothin
 3. In that shell, set your GitHub username in the project's links, then push. Replace `YOUR_USER` in both commands:
    ```bash
    bash tools/set_owner.sh YOUR_USER
-   git remote add origin https://github.com/YOUR_USER/vigie.git && git push -u origin main --tags
+   git remote add origin https://github.com/frassier/vigie.git && git push -u origin main --tags
    ```
    git asks for your GitHub username, and a **personal access token** as the password (github.com → Settings → Developer settings → Tokens). Type it yourself; it isn't stored in the project.
 
@@ -74,7 +74,7 @@ Optional: commits are signed "Vigie dev". To use your own name instead, run this
 ## 3. Install the integration (Home Assistant, 2 minutes)
 
 1. Open **Marketplace** (or **HACS**) → **⋮** (top right) → **Custom repositories**.
-2. Repository: `https://github.com/YOUR_USER/vigie`. Type: **Integration**. Click **Add**.
+2. Repository: `https://github.com/frassier/vigie`. Type: **Integration**. Click **Add**.
 3. Search for **Vigie**, open it, click **Download**, and confirm.
 4. Restart Home Assistant: **Settings → System → ⋮ → Restart Home Assistant**.
 
