@@ -183,7 +183,22 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 - [ ] **4.3 Accessibility.** axe-core with 0 serious or critical violations (P13); screen-reader labels checked; reduced-motion respected.
 - [ ] **4.4 Performance re-run.** P1–P8 re-measured after the polish; no regressions above 10%.
 - [ ] **4.5 Logo and icon final.** Done when: the brand assets are reviewed in the HA integrations page at both themes (P15).
-- [ ] **4.6 Release v1.0.0.** Changelog, tag, zip, README screenshots updated.
+- [ ] **4.6 Smart crops of stills (SPEC §10, asked for by the user 2026-12-14).**
+  - **First:**
+    - Wait for real Reolink JPEGs.
+    - With the user's permission, read the metadata of **one copied** JPEG (never an original) for box coordinates.
+    - Ask whether they run Frigate or another detector.
+  - **Then pick the source:** metadata > existing detector > optional local model (off by default).
+  - **Build:**
+    - Store the box per still and crop the cached thumbnails around it (margin, square). No box → center crop.
+    - The lightbox shows the full still. Delete/restore/purge drop the cached crops with the rest of the cache.
+  - **Done when:**
+    - Generated stills with known boxes crop correctly at every thumbnail size.
+    - No box → today's center crop.
+    - P7 and P2 show no regression.
+    - Screenshots compared with Netatmo refs 01–03.
+    - If a local model is used: CPU per still measured (≤ 1 s on the user's server is the target) and the loop stall stays under P4.
+- [ ] **4.7 Release v1.0.0.** Changelog, tag, zip, README screenshots updated.
 - [ ] ⏸ **Polish milestone: stop.**
 
 ## Later (spec §10; not scheduled)

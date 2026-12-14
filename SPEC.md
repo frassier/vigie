@@ -538,8 +538,18 @@ Each line is checked by an automated test or script whose results are logged in 
 - Deep links: `#vigie=e:<key>` opens and expands an event; a notification action URL helper (service `vigie.event_url`).
 - Multi-select delete.
 
+**Moved into M4 (user, 2026-12-14): smart crops** of stills around the detection (Netatmo-like). The box doesn't come from the file names, so it needs one of these sources:
+- **Source, in order of preference:**
+  1. Box coordinates in Reolink's JPEG metadata (EXIF/XMP/comment), if any.
+  2. An existing detector the user runs (e.g. Frigate).
+  3. An optional local detection model, run once per still on arrival (an off-by-default option, because the AI runtime isn't in HA's image).
+- **Crop:**
+  - The box, plus a margin, is stored per still.
+  - Pillow crops the thumbnails (the sizes that already exist) square around it; with no box, center crop as today.
+  - The full uncropped still stays one tap away (lightbox).
+- **Safety:** the originals are never modified; crops live only in the cache.
+
 **v3**
-- Smart crops of stills around the detection (Netatmo-like). They need detection boxes, which aren't in the file names; investigate Reolink metadata or a local model.
 - Search: natural-language queries like "personne à la sonnette la semaine dernière", parsed client-side into filters plus a date range.
 - Statistics per day and type (a small chart view).
 - Retention and archive rules (keep favorites forever, archive months older than N to another folder, per-location retention).

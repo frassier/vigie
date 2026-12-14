@@ -162,4 +162,4 @@ Run these from the repo root on Windows:
 - **Waiting on the user:**
   1. Install on the server: `INSTALL.yours.md` from step 3 (Marketplace custom repo).
   2. Send back `docs/USER-CHECKLIST.yours.md` results with the debug reports.
-- **Next (fresh chat): M4 polish.** Start with 4.1, fixing the user's checklist findings, then 4.2–4.6 in ROADMAP.md. Re-read the North star first.
+- **Next (fresh chat): M4 polish.** Start with 4.1, fixing the user's checklist findings, then 4.2–4.7 in ROADMAP.md. 4.6 (smart crops) waits for real JPEGs and starts with a permission ask. Re-read the North star first.
