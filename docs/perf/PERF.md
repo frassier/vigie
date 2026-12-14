@@ -77,6 +77,12 @@ Chrome, dev HA with the 50k set, first screen of the feed, no scrolling.
 | Thumbnail requests before the first scroll | ≤ 12 | **7** with custom windowing (11 with the virtualizer) |
 | Largest 320 px thumbnail | ≤ 25 KB | **7.9 KB** (average 3.8 KB) |
 
+## P5, end to end in the browser (ROADMAP 2.7), 2026-12-14
+A clip is delivered like the pipeline does (copy, then atomic rename into `sorted/`) while the card is open in Chrome.
+| Measure | Target | Result |
+|---|---|---|
+| File renamed in → row visible in the open card | < 2 s | **309 ms** |
+
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
 2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.

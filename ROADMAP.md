@@ -127,7 +127,7 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 - [x] 🔎 **Audit E.** 2026-12-14, against SPEC §6.4.
   - Gap moved to 2.9: after a calendar jump, if the filters later make the chosen day empty, show "Aucun événement ce jour-là" instead of silently starting on an earlier day.
   - Bundle 32.8 KB gz (still under the 45 KB target).
-- [ ] **2.7 Live updates.** Subscribe, insert with highlight, "N nouveaux événements" pill.
+- [x] **2.7 Live updates.** The new event shows in the open card 309 ms after the file lands, with a highlight. When scrolled down, a pill appears instead of moving the list. Subscribe, insert with highlight, "N nouveaux événements" pill.
   Done when: e2e drops a file into the volume and sees the event in the open card in < 2 s (P5 path).
 - [ ] **2.8 Two-pane desktop + keyboard.**
   Done when: the 1440×900 screenshots are reviewed and the P11 keyboard-only script passes.
