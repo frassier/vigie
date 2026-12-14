@@ -97,7 +97,7 @@ An **event** is one clip plus its 0..n stills. A still with no clip forms a **st
 | cat | Animal | Animal | `mdi:paw` | `#F5C518` | `#3A3514` |
 | package | Colis | Package | `mdi:package-variant-closed` | `#F0A050` | `#40291A` |
 | visitor | Visiteur | Visitor | `mdi:doorbell` | `#B794F6` | `#2E2545` |
-| motion | Mouvement | Motion | `mdi:motion-sensor` | `#A0AEC0` | `#262B34` |
+| motion | Mouvement | Motion | `mdi:motion` (was `mdi:motion-sensor`, whose figure looked like Personne: user, 2026-12-14) | `#A0AEC0` | `#262B34` |
 
 | Location | Default camera | Display name | Icon |
 |---|---|---|---|

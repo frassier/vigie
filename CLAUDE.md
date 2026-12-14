@@ -140,6 +140,14 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Rows have 10 px of room at the top** (`--row-top`), so the ⋮ circle sits inside the row's highlight (user report, 0.1.1 → 0.1.2). The day heading's padding moves by the same amount, so the rhythm is unchanged. `.spine-head` draws the line above the badge, except on a day's first row (`.first`). The e2e test `rowclip.spec.ts` guards it.
 - 2026-12-14: **An untagged file only means "motion" when nothing else in the event has types.** Raw camera JPEGs (`Garage_00_<ts>.jpg`) would otherwise turn "Personne" into "Personne, Mouvement".
 - 2026-12-14: **The user's own sorting automation** (not part of Vigie) moves clips into `sorted/` and adds the location and type tags. It only handles `.mp4` so far, so camera JPEGs stay unsorted. The details are in `docs/NOTES.yours.md` (git-ignored, private); never copy them into tracked files.
+- 2026-12-14: **Spike 3 (smart crops): no AI runtime installs in the HA image.**
+  - linuxserver HA 2026.12.2 is Alpine 3.24 (musl), Python 3.14.10.
+  - It ships numpy 2.3.2, Pillow 13 and PyAV 19, and installs requirements with uv plus HA's wheel index.
+  - onnxruntime, onnxruntime-openvino, openvino, opencv-python-headless, ai-edge-litert and tflite-runtime have no musl/cp314 wheel (`uv pip install --dry-run`).
+  - **Plan:** a bundled YOLOX model (Apache-2.0), converted offline to a small graph plus weights, run by a minimal **numpy** interpreter. It must match onnxruntime's output in devbox.
+  - No iGPU from inside HA: that would need a sidecar container.
+  - **The user accepts a separate Docker container** if HA can't run it (2026-12-14). It's the fallback, and the way to use the iGPU (OpenVINO).
+- 2026-12-14: **The "Mouvement" icon is `mdi:motion`** (speed lines). `mdi:motion-sensor`'s running figure looked like "Personne" (user).
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)

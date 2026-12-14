@@ -22,6 +22,7 @@ import {
   mdiFullscreenExit,
   mdiGate,
   mdiHomeRoof,
+  mdiMotion,
   mdiMotionSensor,
   mdiPackageVariantClosed,
   mdiPause,
@@ -42,6 +43,7 @@ export const ICONS: Record<string, string> = {
   "mdi:package-variant-closed": mdiPackageVariantClosed,
   "mdi:doorbell": mdiDoorbell,
   "mdi:motion-sensor": mdiMotionSensor,
+  "mdi:motion": mdiMotion,
   "mdi:gate": mdiGate,
   "mdi:home-roof": mdiHomeRoof,
   "mdi:table-chair": mdiTableChair,
@@ -80,7 +82,8 @@ export const TYPE_ICON: Record<string, string> = {
   cat: mdiPaw,
   package: mdiPackageVariantClosed,
   visitor: mdiDoorbell,
-  motion: mdiMotionSensor,
+  // not mdiMotionSensor: its running figure looked like "Personne" (user, 2026-12-14)
+  motion: mdiMotion,
 };
 
 export function icon(path: string, size = 24) {

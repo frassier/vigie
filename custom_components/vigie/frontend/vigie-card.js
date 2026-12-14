@@ -262,12 +262,12 @@ z.elementStyles = [], z.shadowRootOptions = { mode: "open" }, z[Y("elementProper
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const be = globalThis, Ee = (r) => r, ae = be.trustedTypes, Se = ae ? ae.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, Ke = "$lit$", T = `lit$${Math.random().toFixed(9).slice(2)}$`, We = "?" + T, $t = `<${We}>`, R = document, J = () => R.createComment(""), X = (r) => r === null || typeof r != "object" && typeof r != "function", ye = Array.isArray, xt = (r) => ye(r) || typeof r?.[Symbol.iterator] == "function", de = `[ 	
+const be = globalThis, Se = (r) => r, ae = be.trustedTypes, Ee = ae ? ae.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, Ke = "$lit$", T = `lit$${Math.random().toFixed(9).slice(2)}$`, We = "?" + T, $t = `<${We}>`, R = document, J = () => R.createComment(""), X = (r) => r === null || typeof r != "object" && typeof r != "function", ye = Array.isArray, xt = (r) => ye(r) || typeof r?.[Symbol.iterator] == "function", de = `[ 	
 \f\r]`, B = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Ve = /-->/g, De = />/g, V = RegExp(`>|${de}(?:([^\\s"'>=/]+)(${de}*=${de}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), Pe = /'/g, Oe = /"/g, Ye = /^(?:script|style|textarea|title)$/i, Ge = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), n = Ge(1), wt = Ge(2), U = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), Re = /* @__PURE__ */ new WeakMap(), P = R.createTreeWalker(R, 129);
 function Je(r, e) {
   if (!ye(r) || !r.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return Se !== void 0 ? Se.createHTML(e) : e;
+  return Ee !== void 0 ? Ee.createHTML(e) : e;
 }
 const _t = (r, e) => {
   const t = r.length - 1, s = [];
@@ -403,8 +403,8 @@ class j {
   }
   _$AR(e = this._$AA.nextSibling, t) {
     for (this._$AP?.(!1, !0, t); e !== this._$AB; ) {
-      const s = Ee(e).nextSibling;
-      Ee(e).remove(), e = s;
+      const s = Se(e).nextSibling;
+      Se(e).remove(), e = s;
     }
   }
   setConnected(e) {
@@ -478,7 +478,7 @@ class Mt {
 }
 const Lt = { I: j }, Tt = be.litHtmlPolyfillSupport;
 Tt?.(Q, j), (be.litHtmlVersions ??= []).push("3.3.3");
-const Et = (r, e, t) => {
+const St = (r, e, t) => {
   const s = t?.renderBefore ?? e;
   let i = s._$litPart$;
   if (i === void 0) {
@@ -493,7 +493,7 @@ const Et = (r, e, t) => {
  * SPDX-License-Identifier: BSD-3-Clause
  */
 const $e = globalThis;
-let E = class extends z {
+let S = class extends z {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
@@ -503,7 +503,7 @@ let E = class extends z {
   }
   update(e) {
     const t = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Et(t, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = St(t, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -515,9 +515,9 @@ let E = class extends z {
     return U;
   }
 };
-E._$litElement$ = !0, E.finalized = !0, $e.litElementHydrateSupport?.({ LitElement: E });
-const St = $e.litElementPolyfillSupport;
-St?.({ LitElement: E });
+S._$litElement$ = !0, S.finalized = !0, $e.litElementHydrateSupport?.({ LitElement: S });
+const Et = $e.litElementPolyfillSupport;
+Et?.({ LitElement: S });
 ($e.litElementVersions ??= []).push("4.2.2");
 /**
  * @license
@@ -1001,17 +1001,18 @@ function O(r) {
   const e = r;
   return e?.translation_key && xe[e.translation_key] ? e.translation_key : e?.code === "unauthorized" ? "unauthorized" : e?.code === "not_ready" ? "not_ready" : "unknown_error";
 }
-var Jt = "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z", Xt = "M7 11H9V13H7V11M21 5V19C21 20.11 20.11 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H6V1H8V3H16V1H18V3H19C20.11 3 21 3.9 21 5M5 7H19V5H5V7M19 19V9H5V19H19M15 13V11H17V13H15M11 13V11H13V13H11M7 15H9V17H7V15M15 17V15H17V17H15M11 17V15H13V17H11Z", et = "M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z", tt = "M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z", Qt = "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z", ei = "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z", ti = "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", ii = "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z", si = "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", ri = "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z", oi = "M14.12,10.47L12,12.59L9.87,10.47L8.46,11.88L10.59,14L8.47,16.12L9.88,17.53L12,15.41L14.12,17.53L15.53,16.12L13.41,14L15.53,11.88L14.12,10.47M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9Z", ai = "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z", ni = "M14,14H16L12,10L8,14H10V18H14V14M6,7H18V19C18,19.5 17.8,20 17.39,20.39C17,20.8 16.5,21 16,21H8C7.5,21 7,20.8 6.61,20.39C6.2,20 6,19.5 6,19V7M19,4V6H5V4H8.5L9.5,3H14.5L15.5,4H19Z", it = "M12 10C10.9 10 10 10.9 10 12S10.9 14 12 14 14 13.1 14 12 13.1 10 12 10M16 2H8C6.9 2 6 2.9 6 4V20C6 21.1 6.9 22 8 22H16C17.1 22 18 21.1 18 20V4C18 2.9 17.1 2 16 2M16 20H8V4H16V20Z", li = "M14 15C14 16.11 13.11 17 12 17S10 16.11 10 15 10.9 13 12 13 14 13.9 14 15M18 4V20C18 21.1 17.11 22 16 22H8C6.9 22 6 21.11 6 20V4C6 2.9 6.9 2 8 2H16C17.11 2 18 2.9 18 4M10.5 7C10.5 7.83 11.17 8.5 12 8.5S13.5 7.83 13.5 7 12.83 5.5 12 5.5 10.5 6.17 10.5 7M16 10H8V20H16V10Z", hi = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z", di = "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", ci = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z", pi = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z", ui = "M9 6V11H7V7H5V11H3V9H1V21H3V19H5V21H7V19H9V21H11V19H13V21H15V19H17V21H19V19H21V21H23V9H21V11H19V7H17V11H15V6H13V11H11V6H9M3 13H5V17H3V13M7 13H9V17H7V13M11 13H13V17H11V13M15 13H17V17H15V13M19 13H21V17H19V13Z", gi = "M19 16H22L12 7L2 16H5L12 9.69L19 16M7 8.81V7H4V11.5L7 8.81Z", st = "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z", rt = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L10.11,5.22L16,8.61L17.96,7.5L12,4.15M6.04,7.5L12,10.85L13.96,9.75L8.08,6.35L6.04,7.5M5,15.91L11,19.29V12.58L5,9.21V15.91M19,15.91V9.21L13,12.58V19.29L19,15.91Z", ot = "M8.35,3C9.53,2.83 10.78,4.12 11.14,5.9C11.5,7.67 10.85,9.25 9.67,9.43C8.5,9.61 7.24,8.32 6.87,6.54C6.5,4.77 7.17,3.19 8.35,3M15.5,3C16.69,3.19 17.35,4.77 17,6.54C16.62,8.32 15.37,9.61 14.19,9.43C13,9.25 12.35,7.67 12.72,5.9C13.08,4.12 14.33,2.83 15.5,3M3,7.6C4.14,7.11 5.69,8 6.5,9.55C7.26,11.13 7,12.79 5.87,13.28C4.74,13.77 3.2,12.89 2.41,11.32C1.62,9.75 1.9,8.08 3,7.6M21,7.6C22.1,8.08 22.38,9.75 21.59,11.32C20.8,12.89 19.26,13.77 18.13,13.28C17,12.79 16.74,11.13 17.5,9.55C18.31,8 19.86,7.11 21,7.6M19.33,18.38C19.37,19.32 18.65,20.36 17.79,20.75C16,21.57 13.88,19.87 11.89,19.87C9.9,19.87 7.76,21.64 6,20.75C5,20.26 4.31,18.96 4.44,17.88C4.62,16.39 6.41,15.59 7.47,14.5C8.88,13.09 9.88,10.44 11.89,10.44C13.89,10.44 14.95,13.05 16.3,14.5C17.41,15.72 19.26,16.75 19.33,18.38Z", vi = "M8,5.14V19.14L19,12.14L8,5.14Z", fi = "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z", mi = "M12 22H6A2 2 0 0 1 8 20V8H2V5H16V8H10V20A2 2 0 0 1 12 22M22 2V22H20V15H15V22H13V14A2 2 0 0 1 15 12H20V2Z", bi = "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z", yi = "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z", at = "M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M14,3.8C15,3.8 15.8,3 15.8,2C15.8,1 15,0.2 14,0.2C13,0.2 12.2,1 12.2,2C12.2,3 13,3.8 14,3.8Z";
-const $i = {
+var Jt = "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z", Xt = "M7 11H9V13H7V11M21 5V19C21 20.11 20.11 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H6V1H8V3H16V1H18V3H19C20.11 3 21 3.9 21 5M5 7H19V5H5V7M19 19V9H5V19H19M15 13V11H17V13H15M11 13V11H13V13H11M7 15H9V17H7V15M15 17V15H17V17H15M11 17V15H13V17H11Z", et = "M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z", tt = "M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z", Qt = "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z", ei = "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z", ti = "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", ii = "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z", si = "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", ri = "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z", oi = "M14.12,10.47L12,12.59L9.87,10.47L8.46,11.88L10.59,14L8.47,16.12L9.88,17.53L12,15.41L14.12,17.53L15.53,16.12L13.41,14L15.53,11.88L14.12,10.47M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9Z", ai = "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z", ni = "M14,14H16L12,10L8,14H10V18H14V14M6,7H18V19C18,19.5 17.8,20 17.39,20.39C17,20.8 16.5,21 16,21H8C7.5,21 7,20.8 6.61,20.39C6.2,20 6,19.5 6,19V7M19,4V6H5V4H8.5L9.5,3H14.5L15.5,4H19Z", it = "M12 10C10.9 10 10 10.9 10 12S10.9 14 12 14 14 13.1 14 12 13.1 10 12 10M16 2H8C6.9 2 6 2.9 6 4V20C6 21.1 6.9 22 8 22H16C17.1 22 18 21.1 18 20V4C18 2.9 17.1 2 16 2M16 20H8V4H16V20Z", li = "M14 15C14 16.11 13.11 17 12 17S10 16.11 10 15 10.9 13 12 13 14 13.9 14 15M18 4V20C18 21.1 17.11 22 16 22H8C6.9 22 6 21.11 6 20V4C6 2.9 6.9 2 8 2H16C17.11 2 18 2.9 18 4M10.5 7C10.5 7.83 11.17 8.5 12 8.5S13.5 7.83 13.5 7 12.83 5.5 12 5.5 10.5 6.17 10.5 7M16 10H8V20H16V10Z", hi = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z", di = "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", ci = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z", pi = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z", ui = "M9 6V11H7V7H5V11H3V9H1V21H3V19H5V21H7V19H9V21H11V19H13V21H15V19H17V21H19V19H21V21H23V9H21V11H19V7H17V11H15V6H13V11H11V6H9M3 13H5V17H3V13M7 13H9V17H7V13M11 13H13V17H11V13M15 13H17V17H15V13M19 13H21V17H19V13Z", gi = "M19 16H22L12 7L2 16H5L12 9.69L19 16M7 8.81V7H4V11.5L7 8.81Z", st = "M7 13H3C2.45 13 2 12.55 2 12S2.45 11 3 11H7C7.55 11 8 11.45 8 12S7.55 13 7 13M6 8C6 7.45 5.55 7 5 7H4C3.45 7 3 7.45 3 8S3.45 9 4 9H5C5.55 9 6 8.55 6 8M22 12C22 14.76 19.76 17 17 17H4C3.45 17 3 16.55 3 16S3.45 15 4 15H13C12.58 14.42 12.25 13.74 12.1 13H10C9.45 13 9 12.55 9 12S9.45 11 10 11H12.1C12.25 10.26 12.58 9.58 13 9H8C7.45 9 7 8.55 7 8S7.45 7 8 7H17C19.76 7 22 9.24 22 12Z", vi = "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z", rt = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L10.11,5.22L16,8.61L17.96,7.5L12,4.15M6.04,7.5L12,10.85L13.96,9.75L8.08,6.35L6.04,7.5M5,15.91L11,19.29V12.58L5,9.21V15.91M19,15.91V9.21L13,12.58V19.29L19,15.91Z", ot = "M8.35,3C9.53,2.83 10.78,4.12 11.14,5.9C11.5,7.67 10.85,9.25 9.67,9.43C8.5,9.61 7.24,8.32 6.87,6.54C6.5,4.77 7.17,3.19 8.35,3M15.5,3C16.69,3.19 17.35,4.77 17,6.54C16.62,8.32 15.37,9.61 14.19,9.43C13,9.25 12.35,7.67 12.72,5.9C13.08,4.12 14.33,2.83 15.5,3M3,7.6C4.14,7.11 5.69,8 6.5,9.55C7.26,11.13 7,12.79 5.87,13.28C4.74,13.77 3.2,12.89 2.41,11.32C1.62,9.75 1.9,8.08 3,7.6M21,7.6C22.1,8.08 22.38,9.75 21.59,11.32C20.8,12.89 19.26,13.77 18.13,13.28C17,12.79 16.74,11.13 17.5,9.55C18.31,8 19.86,7.11 21,7.6M19.33,18.38C19.37,19.32 18.65,20.36 17.79,20.75C16,21.57 13.88,19.87 11.89,19.87C9.9,19.87 7.76,21.64 6,20.75C5,20.26 4.31,18.96 4.44,17.88C4.62,16.39 6.41,15.59 7.47,14.5C8.88,13.09 9.88,10.44 11.89,10.44C13.89,10.44 14.95,13.05 16.3,14.5C17.41,15.72 19.26,16.75 19.33,18.38Z", fi = "M8,5.14V19.14L19,12.14L8,5.14Z", mi = "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z", bi = "M12 22H6A2 2 0 0 1 8 20V8H2V5H16V8H10V20A2 2 0 0 1 12 22M22 2V22H20V15H15V22H13V14A2 2 0 0 1 15 12H20V2Z", yi = "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z", $i = "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z", at = "M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M14,3.8C15,3.8 15.8,3 15.8,2C15.8,1 15,0.2 14,0.2C13,0.2 12.2,1 12.2,2C12.2,3 13,3.8 14,3.8Z";
+const xi = {
   "mdi:walk": at,
   "mdi:car": et,
   "mdi:paw": ot,
   "mdi:package-variant-closed": rt,
   "mdi:doorbell": it,
-  "mdi:motion-sensor": st,
+  "mdi:motion-sensor": vi,
+  "mdi:motion": st,
   "mdi:gate": ui,
   "mdi:home-roof": gi,
-  "mdi:table-chair": mi,
+  "mdi:table-chair": bi,
   "mdi:doorbell-video": li,
   "mdi:cctv": tt
 }, b = {
@@ -1020,9 +1021,9 @@ const $i = {
   chevronLeft: ei,
   chevronRight: ti,
   dots: hi,
-  play: vi,
-  volumeOff: yi,
-  volumeOn: bi,
+  play: fi,
+  volumeOff: $i,
+  volumeOn: yi,
   fullscreen: ci,
   fullscreenExit: pi,
   download: di,
@@ -1032,7 +1033,7 @@ const $i = {
   calendar: Xt,
   close: si,
   alert: Jt,
-  refresh: fi,
+  refresh: mi,
   copy: ri
 }, re = {
   person: at,
@@ -1040,20 +1041,21 @@ const $i = {
   cat: ot,
   package: rt,
   visitor: it,
+  // not mdiMotionSensor: its running figure looked like "Personne" (user, 2026-12-14)
   motion: st
 };
 function f(r, e = 24) {
   return wt`<svg class="i" viewBox="0 0 24 24" width=${e} height=${e} aria-hidden="true"><path d=${r}></path></svg>`;
 }
-function xi(r, e = 24) {
-  return f($i[r ?? ""] ?? tt, e);
+function wi(r, e = 24) {
+  return f(xi[r ?? ""] ?? tt, e);
 }
-var wi = Object.defineProperty, M = (r, e, t, s) => {
+var _i = Object.defineProperty, M = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && wi(e, t, i), i;
+  return i && _i(e, t, i), i;
 };
-const Be = (r) => String(r).padStart(2, "0"), K = (r, e, t) => `${r}-${Be(e + 1)}-${Be(t)}`, _e = class _e extends E {
+const Be = (r) => String(r).padStart(2, "0"), K = (r, e, t) => `${r}-${Be(e + 1)}-${Be(t)}`, _e = class _e extends S {
   constructor() {
     super(...arguments), this.tz = "Europe/Paris", this.lang = "fr", this.year = 0, this.month = 0, this.counts = {}, this.firstDay = null, this.focusDay = "", this.today = "";
   }
@@ -1169,7 +1171,7 @@ M([
   v()
 ], k.prototype, "focusDay");
 customElements.get("vigie-calendar") || customElements.define("vigie-calendar", k);
-const W = ["person", "car", "cat", "package", "visitor", "motion"], _i = /^\d{4}-\d{2}-\d{2}$/;
+const W = ["person", "car", "cat", "package", "visitor", "motion"], ki = /^\d{4}-\d{2}-\d{2}$/;
 function we(r) {
   const e = [];
   return r.locations.length && e.push(`l:${r.locations.join(",")}`), r.types.length && e.push(`t:${r.types.join(",")}`), r.day_to && e.push(`d:${r.day_to}`), e.join(";");
@@ -1178,24 +1180,24 @@ function nt(r) {
   const e = { locations: [], types: [] };
   for (const t of r.split(";")) {
     const [s, i = ""] = t.split(":"), o = i.split(",").filter(Boolean);
-    s === "l" ? e.locations = o.filter((a) => /^[a-z0-9_]{1,32}$/.test(a)) : s === "t" ? e.types = o.filter((a) => W.includes(a)) : s === "d" && _i.test(i) && (e.day_to = i);
+    s === "l" ? e.locations = o.filter((a) => /^[a-z0-9_]{1,32}$/.test(a)) : s === "t" ? e.types = o.filter((a) => W.includes(a)) : s === "d" && ki.test(i) && (e.day_to = i);
   }
   return e;
 }
-function ki(r) {
+function Ai(r) {
   const e = /(?:^#|&)vigie=([^&]*)/.exec(r);
   return e ? nt(decodeURIComponent(e[1])) : null;
 }
-function Ai(r, e) {
+function Ci(r, e) {
   const t = r.replace(/^#/, "").split("&").filter((i) => i && !i.startsWith("vigie=")), s = we(e);
   return s && t.push(`vigie=${s}`), t.length ? `#${t.join("&")}` : "";
 }
 function lt(r) {
   return `vigie.filters.${r}`;
 }
-function Ci(r) {
+function Hi(r) {
   if (r.syncUrl) {
-    const e = ki(r.hash);
+    const e = Ai(r.hash);
     if (e) return e;
   }
   try {
@@ -1205,18 +1207,18 @@ function Ci(r) {
   }
   return { ...r.defaults, locations: [...r.defaults.locations], types: [...r.defaults.types] };
 }
-function Hi(r, e) {
+function Mi(r, e) {
   try {
     e.storage?.setItem(lt(e.path), we({ ...r, day_to: void 0 }));
   } catch {
   }
 }
-var Mi = Object.defineProperty, A = (r, e, t, s) => {
+var Li = Object.defineProperty, A = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && Mi(e, t, i), i;
+  return i && Li(e, t, i), i;
 };
-const Li = 8e3, Ti = 120;
+const Ti = 8e3, Si = 120;
 let Ze;
 function Ei(r) {
   return Ze ??= (async () => {
@@ -1240,7 +1242,7 @@ function Ei(r) {
   })(), Ze;
 }
 var C;
-const _ = (C = class extends E {
+const _ = (C = class extends S {
   constructor() {
     super(...arguments), this.poster = "", this.autoplay = !1, this.phase = "idle", this.muted = !0, this.progress = 0, this.errKey = "player.error", this.pseudoFs = !1, this.exp = 0, this.retried = !1, this.resumeAt = 0, this.autoplayDelay = 0;
   }
@@ -1271,7 +1273,7 @@ const _ = (C = class extends E {
       return;
     }
     try {
-      (!this.url || this.exp - Date.now() / 1e3 < Ti) && await this.sign();
+      (!this.url || this.exp - Date.now() / 1e3 < Si) && await this.sign();
     } catch (t) {
       this.fail("player.error", t);
       return;
@@ -1336,7 +1338,7 @@ const _ = (C = class extends E {
   startLoadTimer() {
     window.clearTimeout(this.loadTimer), this.loadTimer = window.setTimeout(() => {
       this.video && this.video.readyState < 1 && this.fail(this.ev.codec === "hevc" ? "player.unsupported" : "player.error", "load timeout");
-    }, Li);
+    }, Ti);
   }
   fail(e, t) {
     window.clearTimeout(this.loadTimer), this.errKey = e, this.phase = e === "player.unsupported" ? "unsupported" : "error", this.diag.error("player", t), this.log("fail", String(t?.message ?? t));
@@ -1515,9 +1517,9 @@ A([
 A([
   w({ type: Number })
 ], _.prototype, "autoplayDelay");
-let Si = _;
-customElements.get("vigie-player") || customElements.define("vigie-player", Si);
-const Vi = ee`
+let Vi = _;
+customElements.get("vigie-player") || customElements.define("vigie-player", Vi);
+const Di = ee`
   :host {
     --vg-gutter: 16px;
     --vg-badge: 33px;
@@ -1847,12 +1849,12 @@ const Vi = ee`
     .banner .bar div { transition: none; }
   }
 `;
-var Di = Object.defineProperty, S = (r, e, t, s) => {
+var Pi = Object.defineProperty, E = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && Di(e, t, i), i;
+  return i && Pi(e, t, i), i;
 };
-const ke = class ke extends E {
+const ke = class ke extends S {
   constructor() {
     super(...arguments), this.lang = "fr", this.events = [], this.loading = !0, this.hasMore = !1, this.busy = /* @__PURE__ */ new Set(), this.cursor = null;
   }
@@ -1950,33 +1952,33 @@ ke.styles = [ht, ee`
     .more { display: flex; justify-content: center; padding: 16px; }
   `];
 let H = ke;
-S([
+E([
   w({ attribute: !1 })
 ], H.prototype, "api");
-S([
+E([
   w({ attribute: !1 })
 ], H.prototype, "sc");
-S([
+E([
   w({ attribute: !1 })
 ], H.prototype, "t");
-S([
+E([
   w()
 ], H.prototype, "lang");
-S([
+E([
   v()
 ], H.prototype, "events");
-S([
+E([
   v()
 ], H.prototype, "loading");
-S([
+E([
   v()
 ], H.prototype, "hasMore");
-S([
+E([
   v()
 ], H.prototype, "busy");
 customElements.get("vigie-trash") || customElements.define("vigie-trash", H);
-const Pi = 72, Oi = 162, Ri = 66, Ui = 400;
-function zi(r) {
+const Oi = 72, Ri = 162, Ui = 66, zi = 400;
+function Ni(r) {
   const e = new Float64Array(r.length + 1);
   for (let t = 0; t < r.length; t++) e[t + 1] = e[t] + r[t];
   return e;
@@ -1991,18 +1993,18 @@ function G(r, e) {
   }
   return s;
 }
-function Ni(r, e, t, s = Ui) {
+function Fi(r, e, t, s = zi) {
   return r.length - 1 <= 0 ? { first: 0, last: -1 } : {
     first: G(r, Math.max(0, e - s)),
     last: G(r, e + t + s)
   };
 }
-var Fi = Object.defineProperty, $ = (r, e, t, s) => {
+var Ii = Object.defineProperty, $ = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && Fi(e, t, i), i;
+  return i && Ii(e, t, i), i;
 };
-const ge = "0.1.2", Ii = {
+const ge = "0.1.2", ji = {
   fr: {
     title: "Titre",
     show_title: "Afficher le titre de la carte",
@@ -2053,7 +2055,7 @@ const ge = "0.1.2", Ii = {
     language: "Language",
     debug: "Debug mode"
   }
-}, ji = 720, Bi = 150, Zi = 5e3, qi = 320, Ae = class Ae extends E {
+}, Bi = 720, Zi = 150, qi = 5e3, Ki = 320, Ae = class Ae extends S {
   // ------------------------------------------------------------------ lifecycle
   constructor() {
     super(), this.isPanel = !1, this.config = { type: "custom:vigie-card" }, this.events = [], this.hasMore = !1, this.load = "init", this.showSkeleton = !1, this.filters = { locations: [], types: [] }, this.scrolled = !1, this.width = 0, this.fresh = /* @__PURE__ */ new Set(), this.pending = 0, this.connLost = !1, this.diag = new Zt(), this.api = new Bt(() => this.hass, this.diag), this.cursor = null, this.loadingMore = !1, this.lastBulk = 0, this.started = !1, this.gen = 0, this.view = "feed", this.staleFeed = !1, this.menuScrollTop = 0, this.debugOpen = !1, this.taps = [], this.expandedH = 0, this.measuredVersion = 0, this.range = { first: 0, last: 12 }, this.viewH = 800, this.rafPending = !1, this.onScroll = () => {
@@ -2096,7 +2098,7 @@ const ge = "0.1.2", Ii = {
   }
   /** Visual editor (HA renders it with ha-form). Labels follow HA's language. */
   static getConfigForm() {
-    const e = je(void 0, document.documentElement.lang || navigator.language), t = Ie(e), s = Ii[e];
+    const e = je(void 0, document.documentElement.lang || navigator.language), t = Ie(e), s = ji[e];
     return {
       schema: [
         { name: "show_title", selector: { boolean: {} } },
@@ -2441,7 +2443,7 @@ const ge = "0.1.2", Ii = {
       this.connLost && (this.connLost = !1, this.reload());
     }), this.config.debug && this.setDebug(!0);
     const t = this.config.default_filters ?? {};
-    this.filters = Ci({
+    this.filters = Hi({
       hash: window.location.hash,
       storage: window.localStorage,
       path: this.storePath,
@@ -2457,7 +2459,7 @@ const ge = "0.1.2", Ii = {
     let i;
     s || (this.load = "loading", this.showSkeleton = !1, i = window.setTimeout(() => {
       this.load === "loading" && (this.showSkeleton = !0);
-    }, Bi), this.expanded = void 0), this.pending = 0;
+    }, Zi), this.expanded = void 0), this.pending = 0;
     try {
       const [o, a] = await Promise.all([
         this.sc ? Promise.resolve(this.sc) : this.api.config(),
@@ -2509,7 +2511,7 @@ const ge = "0.1.2", Ii = {
         return;
       }
       if (this.bulkTimer === void 0) {
-        const i = Math.max(0, Zi - (Date.now() - this.lastBulk));
+        const i = Math.max(0, qi - (Date.now() - this.lastBulk));
         this.bulkTimer = window.setTimeout(() => {
           this.bulkTimer = void 0, this.lastBulk = Date.now(), this.reload({ soft: !0 });
         }, i);
@@ -2556,10 +2558,10 @@ const ge = "0.1.2", Ii = {
   }
   get split() {
     const e = this.config.layout ?? "auto";
-    return e === "split" || e === "auto" && this.width >= ji;
+    return e === "split" || e === "auto" && this.width >= Bi;
   }
   rowHeight(e) {
-    return e.kind === "day" ? Pi : !this.split && e.ev.key === this.expanded ? this.expandedH || 560 : e.ev.thumbs.length ? Oi : Ri;
+    return e.kind === "day" ? Oi : !this.split && e.ev.key === this.expanded ? this.expandedH || 560 : e.ev.thumbs.length ? Ri : Ui;
   }
   /** Day headers + events + exact offsets; rebuilt only when inputs change (O(n)). */
   feedModel() {
@@ -2570,7 +2572,7 @@ const ge = "0.1.2", Ii = {
     for (const p of this.events)
       p.day !== o && (a && s.add(a.key), i.add(p.key), o = p.day, t.push({ kind: "day", id: `d-${o}`, day: o })), t.push({ kind: "event", id: `e-${p.key}`, ev: p }), a = p;
     a && s.add(a.key);
-    const h = zi(t.map((p) => this.rowHeight(p))), l = /* @__PURE__ */ new Map(), u = /* @__PURE__ */ new Map();
+    const h = Ni(t.map((p) => this.rowHeight(p))), l = /* @__PURE__ */ new Map(), u = /* @__PURE__ */ new Map();
     return t.forEach((p, d) => {
       p.kind === "event" && (l.set(p.ev.key, d), u.set(p.ev.key, u.size + 1));
     }), this.memo = {
@@ -2592,7 +2594,7 @@ const ge = "0.1.2", Ii = {
     if (!e) return;
     const t = e.scrollTop;
     this.menu && Math.abs(t - this.menuScrollTop) > 24 && (this.menu = void 0);
-    const { items: s, offsets: i } = this.feedModel(), o = Ni(i, t, this.viewH);
+    const { items: s, offsets: i } = this.feedModel(), o = Fi(i, t, this.viewH);
     (o.first !== this.range.first || o.last !== this.range.last) && (this.range = o);
     const a = t > 4;
     a !== this.scrolled && (this.scrolled = a), !a && this.pending && this.showPending();
@@ -2649,7 +2651,7 @@ const ge = "0.1.2", Ii = {
   locName(e) {
     return this.sc?.locations.find((t) => t.key === e)?.name ?? e;
   }
-  thumbSrc(e, t = qi) {
+  thumbSrc(e, t = Ki) {
     return `${e}${e.includes("?") ? "&" : "?"}width=${t}`;
   }
   // ------------------------------------------------------------------ interactions
@@ -2665,8 +2667,8 @@ const ge = "0.1.2", Ii = {
     return window.location.pathname;
   }
   setFilters(e) {
-    if (this.filters = e, Hi(e, { storage: window.localStorage, path: this.storePath }), this.config.sync_url !== !1) {
-      const t = Ai(window.location.hash, e);
+    if (this.filters = e, Mi(e, { storage: window.localStorage, path: this.storePath }), this.config.sync_url !== !1) {
+      const t = Ci(window.location.hash, e);
       history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${t}`);
     }
     this.feed?.scrollTo({ top: 0 }), this.reload();
@@ -2764,7 +2766,7 @@ const ge = "0.1.2", Ii = {
       ${t.map((i) => n`<button class="chip loc" aria-pressed=${this.filters.locations.includes(i.key)}
           @click=${() => this.toggleLocation(i.key)} @contextmenu=${(o) => this.only("location", i.key, o)}
           @pointerdown=${(o) => this.pressStart("location", i.key, o)}
-          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${xi(i.icon, 18)}${i.name}</button>`)}
+          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${wi(i.icon, 18)}${i.name}</button>`)}
       <span class="chipsep"></span>
       ${s.map((i) => n`<button class="chip t-${i}" aria-pressed=${this.filters.types.includes(i)}
           @click=${() => this.toggleType(i)} @contextmenu=${(o) => this.only("type", i, o)}
@@ -2934,7 +2936,7 @@ const ge = "0.1.2", Ii = {
     </div>`;
   }
 };
-Ae.styles = [Vi, ht];
+Ae.styles = [Di, ht];
 let y = Ae;
 $([
   w({ attribute: !1 })

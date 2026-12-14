@@ -62,7 +62,7 @@ TYPE_ICONS: Final = {
     "cat": "mdi:paw",
     "package": "mdi:package-variant-closed",
     "visitor": "mdi:doorbell",
-    "motion": "mdi:motion-sensor",
+    "motion": "mdi:motion",  # not motion-sensor: its figure looked like "person"
 }
 
 SIGNAL_CHANGES: Final = "vigie_changes_{}"  # .format(entry_id)
