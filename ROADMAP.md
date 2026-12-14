@@ -129,7 +129,10 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - Bundle 32.8 KB gz (still under the 45 KB target).
 - [x] **2.7 Live updates.** The new event shows in the open card 309 ms after the file lands, with a highlight. When scrolled down, a pill appears instead of moving the list. Subscribe, insert with highlight, "N nouveaux événements" pill.
   Done when: e2e drops a file into the volume and sees the event in the open card in < 2 s (P5 path).
-- [ ] **2.8 Two-pane desktop + keyboard.**
+- [x] **2.8 Two-pane desktop + keyboard.**
+  - Desktop: the first event is auto-selected, the detail player autoplays muted after 350 ms, stills open in a lightbox, and there are Download/Delete buttons.
+  - P11 passes: roving tabindex, visible focus, ↑↓ j/k Home/End, Enter → player, Space, m, c, Delete, d, Esc.
+  - Fixed: focus was lost when a jump moved the window past the focused row.
   Done when: the 1440×900 screenshots are reviewed and the P11 keyboard-only script passes.
 - [ ] **2.9 States.** Loading, indexing, empties (incl. "Aucun événement ce jour-là" after a calendar jump, from Audit E), connection lost, error, media error.
   Done when: P9 screenshots exist for every state at both sizes and P10 passes.

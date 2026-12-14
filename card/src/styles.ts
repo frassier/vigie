@@ -204,6 +204,12 @@ export const styles = css`
   }
   .btn.danger { color: var(--vg-danger); }
   .btn.primary { background: var(--vg-text); color: var(--vg-bg); }
+  .detail vigie-player { max-width: 960px; }
+  .ev.selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--vg-person); }
+  .lightbox { padding: 16px; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; object-fit: contain; }
+  .lightbox .iconbtn { position: absolute; top: 50%; color: #fff; background: rgba(0, 0, 0, 0.45); }
+  .lb-prev { left: 12px; } .lb-next { right: 12px; }
   .placeholder { color: var(--vg-muted); display: grid; place-items: center; height: 100%; font-size: 16px; }
 
   /* ---------------------------------------------------------------- overlays */

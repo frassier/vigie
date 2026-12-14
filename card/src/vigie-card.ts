@@ -128,14 +128,105 @@ export class VigieCard extends LitElement {
   private menuOpener?: HTMLElement;
   private menuScrollTop = 0;
 
+  /** Keyboard (SPEC §6.5). Only while focus is inside the card: never steals keys from HA. */
   private onKeyDown(e: KeyboardEvent) {
-    if (e.key !== "Escape") return;
-    if (this.confirm) this.confirm = undefined;
-    else if (this.menu) this.closeMenu();
-    else if (this.calOpen) this.calOpen = false;
-    else return;
+    const tgt = e.composedPath()[0] as HTMLElement | undefined;
+    const tag = tgt?.tagName ?? "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tgt?.isContentEditable) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (k === "Escape") {
+      if (this.confirm) this.confirm = undefined;
+      else if (this.lightbox) this.lightbox = undefined;
+      else if (this.menu) this.closeMenu();
+      else if (this.calOpen) this.calOpen = false;
+      else if (this.expanded) { this.expanded = undefined; this.focusSelected(); }
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (this.confirm || this.menu || this.calOpen || this.view !== "feed") return;
+    if (this.lightbox) {
+      if (k === "ArrowLeft" || k === "ArrowRight") this.stepLightbox(k === "ArrowRight" ? 1 : -1);
+      else return;
+      e.preventDefault();
+      return;
+    }
+    const onButton = tag === "BUTTON";
+    const sel = this.events.find((x) => x.key === this.selected);
+    switch (k) {
+      case "ArrowDown": case "j": this.moveSel(1); break;
+      case "ArrowUp": case "k": this.moveSel(-1); break;
+      case "Home": this.selectAt(0); break;
+      case "End": this.selectAt(this.events.length - 1); break;
+      case "Enter":
+        if (onButton || !sel) return;
+        if (this.split) this.player()?.focusPlayer();
+        else if (sel.has_clip) this.toggle(sel);
+        break;
+      case " ":
+        if (onButton) return;
+        if (this.player()) this.player()!.toggle();
+        else if (sel?.has_clip && !this.split) {
+          this.expanded = sel.key;
+          void this.updateComplete.then(() => this.player()?.play());
+        } else return;
+        break;
+      case "m": this.player()?.toggleMute(); break;
+      case "f": void this.player()?.fullscreen(); break;
+      case "t": this.backToLatest(); break;
+      case "c": this.calOpen = true; break;
+      case "Delete": if (sel && this.canDelete()) this.askDelete(sel.key); else return; break;
+      case "d": if (sel?.has_clip) void this.download(sel.key); else return; break;
+      default: return;
+    }
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  private player(): (HTMLElement & { toggle(): void; toggleMute(): void; fullscreen(): Promise<void>;
+                                    play(): Promise<void>; focusPlayer(): void }) | null {
+    const sel = this.split ? ".detail vigie-player" : `.ev.expanded vigie-player`;
+    return this.renderRoot.querySelector(sel);
+  }
+
+  private moveSel(delta: number) {
+    const i = this.events.findIndex((x) => x.key === this.selected);
+    this.selectAt(i < 0 ? 0 : Math.max(0, Math.min(this.events.length - 1, i + delta)));
+    if (i >= this.events.length - 6) void this.loadMore();
+  }
+
+  private selectAt(i: number) {
+    const ev = this.events[i];
+    if (!ev) return;
+    if (!this.split && this.expanded && this.expanded !== ev.key) this.expanded = undefined;
+    this.selected = ev.key;
+    const idx = this.feedModel().index.get(ev.key);
+    if (idx !== undefined) {
+      this.scrollToIndex(idx);
+      // render the new window now: the focused row may just have left it (focus would fall
+      // back to <body> and the next key would never reach the card)
+      this.updateRange();
+    }
+    this.focusSelected();
+  }
+
+  private async focusSelected(tries = 3) {
+    await this.updateComplete;
+    const row = this.renderRoot.querySelector<HTMLElement>(`.ev[data-key="${this.selected}"]`);
+    if (row) row.focus({ preventScroll: true });
+    else if (tries > 0) requestAnimationFrame(() => void this.focusSelected(tries - 1));
+  }
+
+  // ------------------------------------------------------------------ lightbox (detail stills)
+  @state() private lightbox?: { key: string; i: number };
+
+  private stepLightbox(d: number) {
+    const lb = this.lightbox;
+    const ev = this.events.find((x) => x.key === lb?.key);
+    if (!lb || !ev) return;
+    this.lightbox = { ...lb, i: (lb.i + d + ev.thumbs.length) % ev.thumbs.length };
   }
 
   private canDownload(ev: VgEvent) {
@@ -286,6 +377,10 @@ export class VigieCard extends LitElement {
 
   protected willUpdate(changed: PropertyValues) {
     if (changed.has("hass") && this.hass && !this.started && this.isConnected) void this.start();
+    // desktop: the detail pane always shows something
+    if (this.split && this.events.length && !this.events.some((e) => e.key === this.selected)) {
+      this.selected = this.events[0].key;
+    }
     const theme = this.config.theme ?? "netatmo";
     this.classList.toggle("theme-netatmo", theme === "netatmo");
     this.classList.toggle("theme-ha", theme === "ha");
@@ -463,6 +558,7 @@ export class VigieCard extends LitElement {
   private memo?: {
     events: VgEvent[]; expanded?: string; measured: number; split: boolean;
     items: FeedItem[]; lastOfDay: Set<string>; offsets: Float64Array; index: Map<string, number>;
+    evPos: Map<string, number>;
   };
   private expandedH = 0; // measured height of the expanded row (0 = not measured yet)
   private measuredVersion = 0;
@@ -494,9 +590,10 @@ export class VigieCard extends LitElement {
     if (prev) lastOfDay.add(prev.key);
     const offsets = buildOffsets(items.map((it) => this.rowHeight(it)));
     const index = new Map<string, number>();
-    items.forEach((it, i) => { if (it.kind === "event") index.set(it.ev.key, i); });
+    const evPos = new Map<string, number>();
+    items.forEach((it, i) => { if (it.kind === "event") { index.set(it.ev.key, i); evPos.set(it.ev.key, evPos.size + 1); } });
     this.memo = { events: this.events, expanded: this.expanded, measured: this.measuredVersion,
-                  split: this.split, items, lastOfDay, offsets, index };
+                  split: this.split, items, lastOfDay, offsets, index, evPos };
     return this.memo;
   }
 
@@ -730,6 +827,7 @@ export class VigieCard extends LitElement {
                   @vg-day=${(e: CustomEvent) => this.pickDay(e.detail.day)}></vigie-calendar></div>`
           : nothing}
         ${this.renderMenu()}
+        ${this.renderLightbox()}
         ${this.renderConfirm()}
         ${this.toast
           ? html`<div class="toast" role="status">${this.toast.msg}
@@ -831,10 +929,16 @@ export class VigieCard extends LitElement {
     const n = ev.types.length;
     const spineTop = 33 + (n - 1) * 21 + 4;
     const title = eventTitle(ev.types, t);
+    // roving tabindex: one row is in the Tab order (the selected one, else the first)
+    const tabbable = (this.selected ?? this.events[0]?.key) === ev.key;
+    const pos = this.feedModel().evPos.get(ev.key) ?? 0;
     return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
         ${this.menu?.key === ev.key ? "menuopen" : ""}
         ${last ? "last" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
-        role="article" aria-label="${title}, ${ev.time}, ${this.locName(ev.location)}" data-key=${ev.key}>
+        role="article" tabindex=${tabbable ? 0 : -1} aria-posinset=${pos} aria-setsize=${this.hasMore ? -1 : this.events.length}
+        aria-label="${title}, ${dayLabel(ev.day, todayIn(this.tz), this.uiLang, t)}, ${ev.time}, ${this.locName(ev.location)}"
+        @focus=${(e: FocusEvent) => { if (e.target === e.currentTarget && this.selected !== ev.key) this.selected = ev.key; }}
+        data-key=${ev.key}>
       <div class="spine" style="--spine-top:${spineTop}px"></div>
       <div class="badges">${ev.types.map((k) => html`<span class="badge t-${k}">${icon(TYPE_ICON[k], 19)}</span>`)}</div>
       <div class="head">
@@ -859,11 +963,11 @@ export class VigieCard extends LitElement {
     </div>`;
   }
 
-  private renderPlayer(ev: VgEvent, autoplay: boolean) {
+  private renderPlayer(ev: VgEvent, autoplay: boolean, posterW = 640) {
     if (!ev.has_clip) return html`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
-    const poster = ev.thumbs[0] ? this.thumbSrc(ev.thumbs[0].src, 640) : "";
+    const poster = ev.thumbs[0] ? this.thumbSrc(ev.thumbs[0].src, posterW) : "";
     return html`<vigie-player .ev=${ev} .api=${this.api} .diag=${this.diag} .t=${this.t}
-      poster=${poster} ?autoplay=${autoplay}></vigie-player>`;
+      poster=${poster} ?autoplay=${autoplay} autoplayDelay="350"></vigie-player>`;
   }
 
   private async download(key: string) {
@@ -912,10 +1016,43 @@ export class VigieCard extends LitElement {
     this.diag.error("thumb", "image failed to load");
   }
 
+  /** Desktop/tablet right pane (SPEC §6.3). */
   private renderDetail() {
+    const t = this.t;
     const ev = this.events.find((e) => e.key === this.selected);
-    if (!ev) return html`<div class="detail"><div class="placeholder">${this.t("detail.empty")}</div></div>`;
-    return html`<div class="detail"></div>`;
+    if (!ev) return html`<div class="detail"><div class="placeholder">${t("detail.empty")}</div></div>`;
+    const today = todayIn(this.tz);
+    return html`<section class="detail" aria-label=${eventTitle(ev.types, t)}>
+      ${this.renderPlayer(ev, true, 1280)}
+      <div class="head" style="margin-top:18px">
+        <div class="badges">${ev.types.map((k) => html`<span class="badge t-${k}">${icon(TYPE_ICON[k], 19)}</span>`)}</div>
+        <div class="titles">
+          <p class="etitle">${eventTitle(ev.types, t)}</p>
+          <div class="esub">${dayLabel(ev.day, today, this.uiLang, t)} • ${ev.time} • ${this.locName(ev.location)}</div>
+        </div>
+      </div>
+      ${ev.thumbs.length > (ev.thumbs[0]?.kind === "poster" ? 1 : 0)
+        ? html`<div class="stills">${ev.thumbs.filter((th) => th.kind === "still").map((th, i) => html`
+            <button class="thumb" aria-label="${i + 1} / ${ev.thumbs.length}" @click=${() => { this.lightbox = { key: ev.key, i }; }}>
+              <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="120" height="120" /></button>`)}</div>`
+        : nothing}
+      <div class="buttons">
+        ${ev.has_clip ? html`<button class="btn" @click=${() => this.download(ev.key)}>${icon(I.download, 20)}${t("download")}</button>` : nothing}
+        ${this.canDelete() ? html`<button class="btn danger" @click=${() => this.askDelete(ev.key)}>${icon(I.delete, 20)}${t("delete")}</button>` : nothing}
+      </div>
+    </section>`;
+  }
+
+  private renderLightbox() {
+    const lb = this.lightbox;
+    const ev = this.events.find((x) => x.key === lb?.key);
+    if (!lb || !ev?.thumbs[lb.i]) return nothing;
+    return html`<div class="scrim lightbox" role="dialog" aria-modal="true" @click=${() => { this.lightbox = undefined; }}>
+      <img src=${this.thumbSrc(ev.thumbs[lb.i].src, 1280)} alt="" />
+      ${ev.thumbs.length > 1 ? html`
+        <button class="iconbtn lb-prev" aria-label="‹" @click=${(e: Event) => { e.stopPropagation(); this.stepLightbox(-1); }}>${icon(I.chevronLeft)}</button>
+        <button class="iconbtn lb-next" aria-label="›" @click=${(e: Event) => { e.stopPropagation(); this.stepLightbox(1); }}>${icon(I.chevronRight)}</button>` : nothing}
+    </div>`;
   }
 }
 

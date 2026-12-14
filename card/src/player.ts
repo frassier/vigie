@@ -103,7 +103,23 @@ export class VigiePlayer extends LitElement {
   // ------------------------------------------------------------------ lifecycle
   disconnectedCallback() {
     super.disconnectedCallback();
+    window.clearTimeout(this.autoplayTimer);
     this.unload();
+  }
+
+  /** Move keyboard focus to the player (card shortcut Enter on desktop). */
+  focusPlayer() {
+    this.box?.focus();
+  }
+
+  /** Autoplay waits this long, so arrowing through events doesn't start every clip. */
+  @property({ type: Number }) autoplayDelay = 0;
+  private autoplayTimer?: number;
+
+  private scheduleAutoplay() {
+    window.clearTimeout(this.autoplayTimer);
+    if (!this.autoplay) return;
+    this.autoplayTimer = window.setTimeout(() => void this.play(), this.autoplayDelay);
   }
 
   protected updated(changed: PropertyValues) {
@@ -111,12 +127,13 @@ export class VigiePlayer extends LitElement {
       this.unload();
       this.url = undefined;
       this.retried = false;
-      if (this.autoplay) void this.play();
+      this.phase = "idle";
+      this.scheduleAutoplay();
     }
   }
 
   protected firstUpdated() {
-    if (this.autoplay) void this.play();
+    this.scheduleAutoplay();
   }
 
   // ------------------------------------------------------------------ actions
