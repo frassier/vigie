@@ -146,6 +146,9 @@ class Indexer:
         self._pending: dict[str, float] = {}  # name -> first seen (monotonic), awaiting stability
         self._opened: set[str] = set()  # names a writer currently has open
         self.batch_stats: dict[str, list] = {}  # label -> [count, total_s, max_s] (diagnostics)
+        self._timers: set[asyncio.TimerHandle] = set()
+        self._stopped = True
+        self._polling = False
         self._ready: set[str] = set()
         self._flush_handle: asyncio.TimerHandle | None = None
         self._ignore_gone: set[str] = set()  # names Vigie itself is moving out (trash)
@@ -332,7 +335,12 @@ class Indexer:
 
         class Handler(FileSystemEventHandler):
             def _send(self, kind: str, src: str, dest: str | None = None) -> None:
-                loop.call_soon_threadsafe(indexer._fs_event, kind, src, dest)
+                if indexer._stopped:
+                    return
+                try:
+                    loop.call_soon_threadsafe(indexer._fs_event, kind, src, dest)
+                except RuntimeError:  # loop closed during shutdown
+                    pass
 
             def on_created(self, event):
                 if not event.is_directory:
@@ -358,6 +366,8 @@ class Indexer:
                 if not event.is_directory:
                     self._send("moved", event.src_path, event.dest_path)
 
+        self._stopped = False
+        self._polling = polling
         self._observer = PollingObserver(timeout=2) if polling else Observer()
         self._observer.schedule(Handler(), str(media), recursive=False)
         self._observer.daemon = True
@@ -365,6 +375,7 @@ class Indexer:
         return "polling" if polling else "inotify"
 
     async def async_stop(self) -> None:
+        self._stopped = True
         if self._observer is not None:
             obs = self._observer
             self._observer = None
@@ -372,8 +383,15 @@ class Indexer:
             await self.hass.async_add_executor_job(obs.join, 5)
         if self._flush_handle:
             self._flush_handle.cancel()
+            self._flush_handle = None
+        for h in self._timers:
+            h.cancel()
+        self._timers.clear()
         if self._stable_task:
             self._stable_task.cancel()
+        self._pending.clear()
+        self._opened.clear()
+        self._ready.clear()
 
     def ignore_gone(self, names: set[str]) -> None:
         self._ignore_gone |= names
@@ -417,9 +435,12 @@ class Indexer:
             self._opened.add(name)  # a writer: wait for "closed" (stability loop as fallback)
         elif kind == "created" and name not in self._ready:
             self._pending.setdefault(name, time.monotonic())
-            # A rename into the folder (how the pipeline delivers) shows up as "created" with
-            # no "opened": the file is complete. Decide after a short grace period.
-            self.hass.loop.call_later(CREATED_GRACE, self._created_grace_over, name)
+            if not self._polling:
+                # A rename into the folder (how the pipeline delivers) shows up as "created"
+                # with no "opened": the file is complete. Decide after a short grace period.
+                # (Polling has no opened/closed events: it relies on size stability.)
+                h = self.hass.loop.call_later(CREATED_GRACE, self._created_grace_over, name)
+                self._timers.add(h)
             self._ensure_stability_loop()
         elif kind == "modified" and name not in self._ready:
             self._pending.setdefault(name, time.monotonic())
@@ -427,6 +448,7 @@ class Indexer:
 
     @callback
     def _created_grace_over(self, name: str) -> None:
+        self._timers = {h for h in self._timers if not h.cancelled() and h.when() > self.hass.loop.time()}
         if name in self._pending and name not in self._opened:
             self._pending.pop(name, None)
             self._mark_ready(name)

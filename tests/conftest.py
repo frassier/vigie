@@ -54,7 +54,11 @@ def put(media: dict[str, Path], *names: str) -> None:
 
 
 @pytest.fixture
-def entry(hass, media) -> MockConfigEntry:
+def entry(hass, media, tmp_path) -> MockConfigEntry:
+    # Each test gets its own config dir: the index lives in <config>/vigie/index.db and the
+    # fixture's default config dir is shared between tests.
+    (tmp_path / "config").mkdir()
+    hass.config.config_dir = str(tmp_path / "config")
     hass.config.allowlist_external_dirs = {str(media["root"])}
     e = MockConfigEntry(
         domain=DOMAIN,

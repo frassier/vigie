@@ -46,9 +46,13 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   Done when: every manifest case parses as expected; the MP4 reader returns duration, codec, tag and moov position for every pool file (checked against ffprobe), reads under 64 KB per file, and never raises on a corrupt or zero-byte file.
 - [x] **1.2 Index + events + still matching.** (Config entry + runtime data, DB in /config/vigie, background initial scan, sensor.vigie_index phases, button.vigie_rescan; config flow and options built early because the entry needs them.) `db.py` schema v1 + migrations, `indexer.py`.
   Done when: the tests cover both arrival orders, duplicate timestamps, still-only events, merge-on-clip-arrival, external deletion → `gone`/`removed`, and the progress sensor phases.
-- [ ] **1.3 Watcher + reconcile + polling option + `button.vigie_rescan`.**
+- [x] **1.3 Watcher + reconcile + polling option + `button.vigie_rescan`.** (Rename-in < 1 s, growing file waits for close, external delete, self-move ignored, 10-min reconcile, polling mode.)
   Done when: the tests prove stable-file detection (growing file not indexed early), self-move suppression, a 10-min reconcile catching missed files, and polling mode giving the same results.
-- [ ] 🔎 **Audit B.**
+- [x] 🔎 **Audit B.** 2026-12-14: no drift in §4.2–4.3.
+  - **Gap carried forward:** the sensor attributes `posters_pending`, `remux_pending` and `cache_bytes` move to 1.6, and `trash_count` to 1.7.
+  - **Fixed:** test isolation. The index DB leaked between tests through the shared config dir.
+  - **Fixed:** late file events after a stop. A stop flag was added, and the grace timers are now tracked and cancelled.
+  - **Fixed:** polling mode has no opened/closed events, so it now relies on size stability only.
 - [ ] **1.4 WebSocket API.** All of SPEC §5.1.
   Done when: tests cover each command's results, filters, keyset pagination (no gaps or duplicates while new events arrive), days, subscriptions, the permission matrix (admin / user / unauthenticated) and schema limits; P6 numbers logged.
 - [ ] **1.5 Media views.** Clip, download, still, poster.
