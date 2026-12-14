@@ -332,7 +332,7 @@ async def ws_status(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_subscribe(hass: HomeAssistant, connection, msg) -> None:
     try:
-        rt = _runtime(hass)
+        _runtime(hass)  # fail fast if not loaded
     except NotReady:
         _not_ready(connection, msg)
         return

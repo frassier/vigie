@@ -102,7 +102,7 @@ type VigieConfigEntry = ConfigEntry[VigieRuntime]
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Domain-level setup: views and websocket commands are registered once."""
-    from . import websocket  # noqa: PLC0415
+    from . import websocket
 
     websocket.async_register(hass)
     if DOMAIN in config:  # SPIKE 1 wiring, removed in ROADMAP 1.5

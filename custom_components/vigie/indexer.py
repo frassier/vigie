@@ -7,6 +7,7 @@ run in HA's executor; SQLite runs on the DB thread (store.py).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import time
@@ -337,10 +338,8 @@ class Indexer:
             def _send(self, kind: str, src: str, dest: str | None = None) -> None:
                 if indexer._stopped:
                     return
-                try:
+                with contextlib.suppress(RuntimeError):  # loop closed during shutdown
                     loop.call_soon_threadsafe(indexer._fs_event, kind, src, dest)
-                except RuntimeError:  # loop closed during shutdown
-                    pass
 
             def on_created(self, event):
                 if not event.is_directory:

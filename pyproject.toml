@@ -31,5 +31,5 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF"]
 ignore = ["E501"]  # `ruff format` owns line length; long SQL strings stay readable
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["E501", "ASYNC240", "ASYNC110", "SIM105"]
+"tests/**" = ["E501", "ASYNC240", "ASYNC110", "ASYNC109", "SIM105"]
 "tools/**" = ["E501", "SIM105", "B007"]
