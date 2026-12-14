@@ -6,6 +6,8 @@ import { Diag } from "./diag";
 import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { I, TYPE_ICON, icon, namedIcon } from "./icons";
+import "./calendar";
+import { loadFilters, saveFilters, writeHash } from "./filters";
 import "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
@@ -130,6 +132,7 @@ export class VigieCard extends LitElement {
     if (e.key !== "Escape") return;
     if (this.confirm) this.confirm = undefined;
     else if (this.menu) this.closeMenu();
+    else if (this.calOpen) this.calOpen = false;
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -324,6 +327,12 @@ export class VigieCard extends LitElement {
     const conn = this.hass?.connection as unknown as EventTarget & { addEventListener?: EventTarget["addEventListener"] };
     conn?.addEventListener?.("disconnected", () => { this.connLost = true; });
     conn?.addEventListener?.("ready", () => { if (this.connLost) { this.connLost = false; void this.reload(); } });
+    const df = this.config.default_filters ?? {};
+    this.filters = loadFilters({
+      hash: window.location.hash, storage: window.localStorage, path: this.storePath,
+      syncUrl: this.config.sync_url !== false,
+      defaults: { locations: [...(df.locations ?? [])], types: [...(df.types ?? [])] },
+    });
     await this.reload();
   }
 
@@ -614,21 +623,73 @@ export class VigieCard extends LitElement {
     this.expanded = this.expanded === ev.key ? undefined : ev.key;
   }
 
-  private toggleLocation(key: string) {
-    const l = this.filters.locations;
-    this.filters = { ...this.filters, locations: l.includes(key) ? l.filter((x) => x !== key) : [...l, key] };
+  // ------------------------------------------------------------------ filters (SPEC §6.4)
+  private get storePath() {
+    return window.location.pathname;
+  }
+
+  private setFilters(f: Filters) {
+    this.filters = f;
+    saveFilters(f, { storage: window.localStorage, path: this.storePath });
+    if (this.config.sync_url !== false) {
+      const h = writeHash(window.location.hash, f);
+      history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${h}`);
+    }
+    this.feed?.scrollTo({ top: 0 });
     void this.reload();
+  }
+
+  private toggleLocation(key: string) {
+    if (this.longPressed) return;
+    const l = this.filters.locations;
+    this.setFilters({ ...this.filters, locations: l.includes(key) ? l.filter((x) => x !== key) : [...l, key] });
   }
 
   private toggleType(key: TypeKey) {
+    if (this.longPressed) return;
     const l = this.filters.types;
-    this.filters = { ...this.filters, types: l.includes(key) ? l.filter((x) => x !== key) : [...l, key] };
-    void this.reload();
+    this.setFilters({ ...this.filters, types: l.includes(key) ? l.filter((x) => x !== key) : [...l, key] });
+  }
+
+  /** "Seulement": right-click or long-press keeps only this chip. */
+  private only(kind: "location" | "type", key: string, e?: Event) {
+    e?.preventDefault();
+    if (kind === "location") this.setFilters({ ...this.filters, locations: [key] });
+    else this.setFilters({ ...this.filters, types: [key as TypeKey] });
+    this.showToast(`${this.t("filters.only")} : ${kind === "location" ? this.locName(key) : this.t(`type.${key}`)}`, undefined, 2500);
+  }
+
+  private longPressTimer?: number;
+  private longPressed = false;
+
+  private pressStart(kind: "location" | "type", key: string, e: PointerEvent) {
+    if (e.pointerType === "mouse") return; // mouse users have the right-click
+    this.longPressed = false;
+    window.clearTimeout(this.longPressTimer);
+    this.longPressTimer = window.setTimeout(() => {
+      this.longPressed = true;
+      this.only(kind, key);
+      window.setTimeout(() => { this.longPressed = false; }, 400);
+    }, 550);
+  }
+
+  private pressEnd() {
+    window.clearTimeout(this.longPressTimer);
   }
 
   private resetFilters() {
-    this.filters = { locations: [], types: [] };
-    void this.reload();
+    this.setFilters({ locations: [], types: [] });
+  }
+
+  @state() private calOpen = false;
+
+  private pickDay(day: string) {
+    this.calOpen = false;
+    this.setFilters({ ...this.filters, day_to: day });
+  }
+
+  private backToLatest() {
+    this.setFilters({ ...this.filters, day_to: undefined });
   }
 
   // ------------------------------------------------------------------ render
@@ -647,6 +708,8 @@ export class VigieCard extends LitElement {
               ? html`<button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
                      <h1>${t("trash.title")}</h1>`
               : html`<h1>${title}</h1>
+                     <button class="iconbtn" aria-label=${t("calendar")} title=${t("calendar")} aria-expanded=${this.calOpen}
+                       @click=${() => { this.calOpen = !this.calOpen; }}>${icon(I.calendar)}</button>
                      ${this.canDelete() ? html`<button class="iconbtn" aria-label=${t("trash.open")} title=${t("trash.open")}
                        @click=${this.openTrash}>${icon(I.delete)}</button>` : nothing}`}
           </div>
@@ -659,6 +722,13 @@ export class VigieCard extends LitElement {
             ? html`<vigie-trash class="feed" .api=${this.api} .sc=${this.sc} .t=${t} .lang=${this.uiLang}></vigie-trash>`
             : html`${this.renderFeed(today)}${this.split ? this.renderDetail() : nothing}`}
         </div>
+        ${this.calOpen && this.sc
+          ? html`<div class="menu-catcher" @click=${() => { this.calOpen = false; }}></div>
+              <div class="calsheet" role="dialog" aria-label=${t("calendar")}>
+                <vigie-calendar .api=${this.api} .filters=${{ ...this.filters, day_to: undefined }} .t=${t}
+                  tz=${this.tz} lang=${this.uiLang} selected=${this.filters.day_to ?? nothing}
+                  @vg-day=${(e: CustomEvent) => this.pickDay(e.detail.day)}></vigie-calendar></div>`
+          : nothing}
         ${this.renderMenu()}
         ${this.renderConfirm()}
         ${this.toast
@@ -681,11 +751,19 @@ export class VigieCard extends LitElement {
     if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
     return html`<div class="chips" role="toolbar" aria-label=${t("filters.label")}>
       ${locs.map((l) => html`<button class="chip loc" aria-pressed=${this.filters.locations.includes(l.key)}
-          @click=${() => this.toggleLocation(l.key)}>${namedIcon(l.icon, 18)}${l.name}</button>`)}
+          @click=${() => this.toggleLocation(l.key)} @contextmenu=${(e: Event) => this.only("location", l.key, e)}
+          @pointerdown=${(e: PointerEvent) => this.pressStart("location", l.key, e)}
+          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${namedIcon(l.icon, 18)}${l.name}</button>`)}
       <span class="chipsep"></span>
       ${types.map((k) => html`<button class="chip t-${k}" aria-pressed=${this.filters.types.includes(k)}
-          @click=${() => this.toggleType(k)}>${icon(TYPE_ICON[k], 18)}${t(`type.${k}`)}</button>`)}
-    </div>`;
+          @click=${() => this.toggleType(k)} @contextmenu=${(e: Event) => this.only("type", k, e)}
+          @pointerdown=${(e: PointerEvent) => this.pressStart("type", k, e)}
+          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${icon(TYPE_ICON[k], 18)}${t(`type.${k}`)}</button>`)}
+    </div>
+    ${this.filters.day_to
+      ? html`<div class="daybar"><span>${dayLabel(this.filters.day_to, todayIn(this.tz), this.uiLang, t)}</span>
+          <button class="btn" @click=${this.backToLatest}>${icon(I.chevronUp, 20)}${t("newer")}</button></div>`
+      : nothing}`;
   }
 
   private renderBanner() {

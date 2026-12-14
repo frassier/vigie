@@ -208,6 +208,13 @@ export const styles = css`
 
   /* ---------------------------------------------------------------- overlays */
   .menu-catcher { position: absolute; inset: 0; z-index: 19; }
+  .calsheet {
+    position: absolute; z-index: 20; top: 70px; right: var(--vg-gutter); width: min(360px, calc(100% - 32px));
+    background: var(--vg-raised); border-radius: 16px; padding: 12px 12px 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .daybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 12px;
+            font-size: 15px; font-weight: 600; }
+  .daybar .btn { height: 34px; font-size: 14px; }
   .menu {
     position: absolute; z-index: 20; min-width: 242px; background: var(--vg-raised); border-radius: 12px;
     padding: 6px 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);

@@ -120,14 +120,18 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - e2e in Chrome and WebKit: delete → undo, delete → restore from the Corbeille, delete → delete for good (confirmed), download gives an .mp4, and the viewer sees no delete and no Corbeille.
   - Fixed: a tiny auto-scroll closed the menu; it now closes after > 24 px of scroll.
   Done when: the screenshot matches ref 05; e2e covers delete → undo → restore → delete → purge from the Corbeille as admin; a non-admin user sees no delete items.
-- [ ] **2.6 Filters + calendar + persistence.**
+- [x] **2.6 Filters + calendar + persistence.**
+  - Location/type chips, "Seulement" by right-click or long-press, URL hash plus localStorage (the hash wins), and a calendar with dots sized by count.
+  - e2e in Chrome and WebKit: the server's day count equals the feed for that day, the jump and the way back work, and filters survive a reload.
   Done when: chips filter correctly (e2e against the manifest counts); "Seulement" works; the calendar shows per-day counts and jumps; filters survive a reload via localStorage and the hash.
-- [ ] 🔎 **Audit E.**
+- [x] 🔎 **Audit E.** 2026-12-14, against SPEC §6.4.
+  - Gap moved to 2.9: after a calendar jump, if the filters later make the chosen day empty, show "Aucun événement ce jour-là" instead of silently starting on an earlier day.
+  - Bundle 32.8 KB gz (still under the 45 KB target).
 - [ ] **2.7 Live updates.** Subscribe, insert with highlight, "N nouveaux événements" pill.
   Done when: e2e drops a file into the volume and sees the event in the open card in < 2 s (P5 path).
 - [ ] **2.8 Two-pane desktop + keyboard.**
   Done when: the 1440×900 screenshots are reviewed and the P11 keyboard-only script passes.
-- [ ] **2.9 States.** Loading, indexing, empties, connection lost, error, media error.
+- [ ] **2.9 States.** Loading, indexing, empties (incl. "Aucun événement ce jour-là" after a calendar jump, from Audit E), connection lost, error, media error.
   Done when: P9 screenshots exist for every state at both sizes and P10 passes.
 - [ ] **2.10 Editor + YAML docs.** `getConfigForm` covering every option; README section.
   Done when: changing each option in the visual editor updates the card (e2e), and the YAML reference is documented.
