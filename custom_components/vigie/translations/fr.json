@@ -84,5 +84,23 @@
   "entity": {
     "sensor": { "index": { "name": "Index" } },
     "button": { "rescan": { "name": "Réanalyser" } }
+  },
+  "exceptions": {
+    "not_ready": { "message": "Vigie n'est pas configuré ou démarre encore." },
+    "event_not_found": { "message": "Cet événement n'existe plus." },
+    "clip_not_found": { "message": "Cet événement n'a pas de vidéo." },
+    "trash_unavailable": { "message": "Suppression indisponible : le dossier corbeille est inutilisable ({detail})." },
+    "trash_inside_media": { "message": "Le dossier corbeille est à l'intérieur du dossier des enregistrements." },
+    "media_not_writable": { "message": "Home Assistant ne peut pas déplacer les fichiers hors du dossier des enregistrements (droits)." },
+    "trash_not_writable": { "message": "Home Assistant ne peut pas écrire dans le dossier corbeille (droits)." },
+    "file_missing": { "message": "Un fichier de cet événement est introuvable sur le disque." },
+    "restore_conflict": { "message": "Un enregistrement du même nom existe déjà : rien n'a été restauré." },
+    "move_failed": { "message": "Le déplacement des fichiers a échoué ; rien n'a été modifié." }
+  },
+  "issues": {
+    "trash_unavailable": {
+      "title": "Vigie ne peut pas supprimer d'événements",
+      "description": "La suppression est désactivée car le dossier corbeille `{trash}` est inutilisable ({reason}). La consultation fonctionne toujours.\n\nVérifiez que le dossier est hors de `{media}`, qu'il se trouve sur un volume monté en lecture-écriture dans le conteneur Home Assistant, et que l'utilisateur du conteneur (PUID/PGID) peut y écrire ainsi que dans `{media}`. Puis rechargez Vigie."
+    }
   }
 }

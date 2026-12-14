@@ -13,7 +13,11 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_time_change,
+    async_track_time_interval,
+)
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
@@ -39,6 +43,7 @@ from .const import (
 from .db import Changes
 from .indexer import Indexer, Progress
 from .store import Store
+from .trash import Trash
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
@@ -87,6 +92,7 @@ class VigieRuntime:
     store: Store
     indexer: Indexer
     cache: MediaCache | None = None
+    trash: Trash | None = None
     watch_mode: str = "none"
     errors: list[dict] = field(default_factory=list)  # last 20, for diagnostics
 
@@ -173,6 +179,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     )
     runtime.cache = cache
     await cache.async_start()
+
+    trash = Trash(
+        hass,
+        store,
+        indexer,
+        cache,
+        settings.media_dir,
+        settings.trash_dir,
+        settings.retention_days,
+        on_changes,
+    )
+    runtime.trash = trash
+    await trash.async_check()
+
+    async def _daily_purge(_now) -> None:
+        await trash.async_auto_purge()
+
+    entry.async_on_unload(async_track_time_change(hass, _daily_purge, hour=3, minute=30, second=0))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

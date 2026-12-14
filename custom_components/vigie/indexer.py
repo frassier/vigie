@@ -152,7 +152,8 @@ class Indexer:
         self._polling = False
         self._ready: set[str] = set()
         self._flush_handle: asyncio.TimerHandle | None = None
-        self._ignore_gone: set[str] = set()  # names Vigie itself is moving out (trash)
+        self._ignore_gone: dict[str, float] = {}  # names Vigie itself moves out (trash)
+        self._ignore_new: dict[str, float] = {}  # names Vigie itself moves back in (restore)
         self._stable_task: asyncio.Task | None = None
 
     # ------------------------------------------------------------------ helpers
@@ -392,11 +393,43 @@ class Indexer:
         self._opened.clear()
         self._ready.clear()
 
-    def ignore_gone(self, names: set[str]) -> None:
-        self._ignore_gone |= names
+    # Vigie's own trash/restore moves must not be seen as external changes. Entries are
+    # deadlines (monotonic): "inf" while the move runs, then a few seconds for late events.
+    def ignore_gone(self, names: set[str], for_s: float = float("inf")) -> None:
+        until = time.monotonic() + for_s
+        self._ignore_gone.update(dict.fromkeys(names, until))
+
+    def ignore_new(self, names: set[str], for_s: float = float("inf")) -> None:
+        until = time.monotonic() + for_s
+        self._ignore_new.update(dict.fromkeys(names, until))
 
     def unignore_gone(self, names: set[str]) -> None:
-        self._ignore_gone -= names
+        for n in names:
+            self._ignore_gone.pop(n, None)
+
+    def unignore_new(self, names: set[str]) -> None:
+        for n in names:
+            self._ignore_new.pop(n, None)
+
+    @staticmethod
+    def _ignored(table: dict[str, float], name: str) -> bool:
+        until = table.get(name)
+        if until is None:
+            return False
+        if until < time.monotonic():
+            del table[name]
+            return False
+        return True
+
+    async def async_refresh_stats(self) -> None:
+        """Re-read counts (after a trash operation) and notify the sensor."""
+        self.progress.stats = await self.store.call("stats")
+        self._set()
+
+    @property
+    def lock(self) -> asyncio.Lock:
+        """Held by scans; trash operations hold it too so a reconcile never sees half a move."""
+        return self._scan_lock
 
     def _name_in_media(self, path: str | None) -> str | None:
         if not path:
@@ -461,7 +494,7 @@ class Indexer:
             )
 
     def _gone(self, name: str) -> None:
-        if name in self._ignore_gone:
+        if self._ignored(self._ignore_gone, name):
             return
         self.hass.async_create_task(self._async_gone(name), eager_start=True)
 
@@ -469,6 +502,8 @@ class Indexer:
         self._emit(await self.store.call("mark_gone", [name]))
 
     def _mark_ready(self, name: str) -> None:
+        if self._ignored(self._ignore_new, name):
+            return
         self._ready.add(name)
         if self._flush_handle is None:
             self._flush_handle = self.hass.loop.call_later(DEBOUNCE, self._flush)

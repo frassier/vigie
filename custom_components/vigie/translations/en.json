@@ -84,5 +84,23 @@
   "entity": {
     "sensor": { "index": { "name": "Index" } },
     "button": { "rescan": { "name": "Rescan" } }
+  },
+  "exceptions": {
+    "not_ready": { "message": "Vigie is not set up or still starting." },
+    "event_not_found": { "message": "This event no longer exists." },
+    "clip_not_found": { "message": "This event has no video." },
+    "trash_unavailable": { "message": "Deleting is unavailable: the trash folder can't be used ({detail})." },
+    "trash_inside_media": { "message": "The trash folder is inside the recordings folder." },
+    "media_not_writable": { "message": "Home Assistant can't move files out of the recordings folder (permissions)." },
+    "trash_not_writable": { "message": "Home Assistant can't write to the trash folder (permissions)." },
+    "file_missing": { "message": "A file of this event is missing on disk." },
+    "restore_conflict": { "message": "A recording with the same name already exists, so nothing was restored." },
+    "move_failed": { "message": "Moving the files failed; nothing was changed." }
+  },
+  "issues": {
+    "trash_unavailable": {
+      "title": "Vigie can't delete events",
+      "description": "Deleting is disabled because the trash folder `{trash}` can't be used ({reason}). Viewing still works.\n\nCheck that the folder is outside `{media}`, that it is on a volume mounted read-write in the Home Assistant container, and that the container's user (PUID/PGID) may write to it and to `{media}`. Then reload Vigie."
+    }
   }
 }

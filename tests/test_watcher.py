@@ -92,7 +92,7 @@ async def test_self_move_is_ignored(hass, entry, media):
     await setup(hass, entry)
     idx = entry.runtime_data.indexer
     idx.ignore_gone({NAME})
-    media["trash"].mkdir(parents=True)
+    assert media["trash"].is_dir()  # created by the trash startup check
     os.rename(media["sorted"] / NAME, media["trash"] / NAME)
     await asyncio.sleep(0.5)
     assert NAME in await known(entry)  # still active: the trash code marks it itself

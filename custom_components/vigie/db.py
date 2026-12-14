@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS files(
   extra_tags TEXT, size INTEGER, mtime_ns INTEGER, duration REAL, width INTEGER, height INTEGER,
   codec TEXT, codec_tag TEXT, moov_first INTEGER, probed INTEGER NOT NULL DEFAULT 0,
   flags INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'active', trashed_at INTEGER,
-  trash_name TEXT, event_id INTEGER);
+  trash_name TEXT, event_id INTEGER, orig_name TEXT);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, clip_id INTEGER, camera TEXT NOT NULL,
   location TEXT NOT NULL, ts INTEGER NOT NULL, end_ts INTEGER NOT NULL, day TEXT NOT NULL,
@@ -108,6 +108,9 @@ class VigieDB:
         c.execute("PRAGMA temp_store=MEMORY")
         c.execute("PRAGMA cache_size=-16000")
         c.executescript(_SCHEMA)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(files)")}
+        if "orig_name" not in cols:  # dev DBs created before the column existed
+            c.execute("ALTER TABLE files ADD COLUMN orig_name TEXT")
         if self.meta("schema_version") is None:
             self.set_meta("schema_version", str(SCHEMA_VERSION))
 
@@ -174,7 +177,15 @@ class VigieDB:
                         (size, mtime_ns, row["id"]),
                     )
                     continue
-                if row:  # was gone or trashed: start fresh
+                if row and row["state"] == "trashed":
+                    # A new file took the name of one in the trash: keep the trashed record
+                    # (purge/restore need it) under a side name; restore uses orig_name.
+                    c.execute(
+                        "UPDATE files SET name = name || ' [trashed ' || id || ']' WHERE id=?",
+                        (row["id"],),
+                    )
+                    row = None
+                if row:  # was gone: start fresh
                     self._detach_file(row["id"], ch)
                     c.execute("DELETE FROM files WHERE id=?", (row["id"],))
                 cur = c.execute(
@@ -314,6 +325,15 @@ class VigieDB:
             return max(before, key=lambda r: (r["ts"], r["id"]))["id"]
         return min(rows, key=lambda r: (r["ts"] - ts, r["id"]))["id"]
 
+    def _free_key(self, key: str) -> str:
+        """A trashed event holding this key (its name was reused) steps aside."""
+        row = self.conn.execute("SELECT id, state FROM events WHERE key=?", (key,)).fetchone()
+        if row and row["state"] == "trashed":
+            self.conn.execute(
+                "UPDATE events SET key=? WHERE id=?", (f"{key}t{row['id']:x}", row["id"])
+            )
+        return key
+
     def _place_clip(self, fid: int, ch: Changes) -> None:
         f = self._file(fid)
         end = f["ts"] + (round(f["duration"]) if f["duration"] else self.default_window)
@@ -321,7 +341,7 @@ class VigieDB:
             "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
             " VALUES(?,?,?,?,?,?,?,?)",
             (
-                event_key(f["name"]),
+                self._free_key(event_key(f["name"])),
                 fid,
                 f["camera"],
                 f["location"],
@@ -380,7 +400,7 @@ class VigieDB:
                     "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
                     " VALUES(?,?,?,?,?,?,?,?)",
                     (
-                        event_key(f["name"]),
+                        self._free_key(event_key(f["name"])),
                         None,
                         f["camera"],
                         f["location"],
@@ -557,6 +577,148 @@ class VigieDB:
         ).fetchone()
         return {"days": days, "first_day": lo, "last_day": hi}
 
+    # ------------------------------------------------------------------ trash (SPEC §4.7)
+    def event_any_state(self, key: str) -> dict | None:
+        r = self.conn.execute("SELECT * FROM events WHERE key=?", (key,)).fetchone()
+        return dict(r) if r else None
+
+    def event_files_any(self, eid: int, state: str) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT id, name, orig_name, kind, trash_name, trashed_at FROM files"
+                " WHERE event_id=? AND state=? ORDER BY kind, ts, id",
+                (eid, state),
+            )
+        ]
+
+    def mark_trashed(self, eid: int, moves: list[tuple[int, str]], now: int) -> Changes:
+        """Files moved to the trash: keep their rows (state 'trashed') for restore/purge."""
+        ch = Changes()
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            for fid, trash_name in moves:
+                c.execute(
+                    "UPDATE files SET state='trashed', trashed_at=?, trash_name=?, orig_name=name"
+                    " WHERE id=?",
+                    (now, trash_name, fid),
+                )
+            key = c.execute("SELECT key FROM events WHERE id=?", (eid,)).fetchone()[0]
+            c.execute("UPDATE events SET state='trashed' WHERE id=?", (eid,))
+            ch.removed.add(key)
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        return ch
+
+    def mark_restored(self, eid: int) -> Changes:
+        ch = Changes()
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            # a stale 'gone' row may still hold the name being restored
+            c.execute(
+                "DELETE FROM files WHERE state='gone' AND name IN"
+                " (SELECT orig_name FROM files WHERE event_id=? AND state='trashed')",
+                (eid,),
+            )
+            c.execute(
+                "UPDATE files SET state='active', name=orig_name, trashed_at=NULL,"
+                " trash_name=NULL, orig_name=NULL, probed=0 WHERE event_id=? AND state='trashed'",
+                (eid,),
+            )
+            c.execute("UPDATE events SET state='active' WHERE id=?", (eid,))
+            ch.added.add(eid)
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        return ch
+
+    def forget_trashed(self, eid: int, fids: list[int]) -> None:
+        """Rows of permanently deleted files (and their event once empty)."""
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            c.executemany("DELETE FROM files WHERE id=? AND state='trashed'", [(f,) for f in fids])
+            left = c.execute("SELECT COUNT(*) FROM files WHERE event_id=?", (eid,)).fetchone()[0]
+            if not left:
+                c.execute("DELETE FROM events WHERE id=? AND state='trashed'", (eid,))
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+
+    def trashed_events(self, limit: int, before: tuple[int, int] | None = None) -> list[dict]:
+        """Trashed events, most recently deleted first; cursor = (trashed_at, id)."""
+        q = (
+            "SELECT e.*, MAX(f.trashed_at) AS trashed_at FROM events e"
+            " JOIN files f ON f.event_id = e.id AND f.state='trashed'"
+            " WHERE e.state='trashed' GROUP BY e.id"
+        )
+        args: list = []
+        if before:
+            q = f"SELECT * FROM ({q}) WHERE trashed_at < ? OR (trashed_at = ? AND id < ?)"
+            args = [before[0], before[0], before[1]]
+        else:
+            q = f"SELECT * FROM ({q})"
+        q += " ORDER BY trashed_at DESC, id DESC LIMIT ?"
+        return [dict(r) for r in self.conn.execute(q, (*args, limit))]
+
+    def trashed_files_of_events(self, ids: list[int]) -> dict[int, list[dict]]:
+        out: dict[int, list[dict]] = {i: [] for i in ids}
+        if not ids:
+            return out
+        q = ",".join("?" * len(ids))
+        for r in self.conn.execute(
+            f"SELECT id, name, kind, ts, types, size, duration, width, height, codec, codec_tag,"
+            f" moov_first, flags, event_id, trash_name FROM files"
+            f" WHERE event_id IN ({q}) AND state='trashed' ORDER BY kind, ts, id",
+            ids,
+        ):
+            out[r["event_id"]].append(dict(r))
+        return out
+
+    def due_for_purge(self, cutoff: int, limit: int) -> list[dict]:
+        """Trashed events whose newest trashed file is older than cutoff."""
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT e.id, e.key, MAX(f.trashed_at) AS trashed_at FROM events e"
+                " JOIN files f ON f.event_id=e.id AND f.state='trashed'"
+                " WHERE e.state='trashed' GROUP BY e.id HAVING MAX(f.trashed_at) < ?"
+                " ORDER BY trashed_at LIMIT ?",
+                (cutoff, limit),
+            )
+        ]
+
+    def newest_trashed_at(self) -> int | None:
+        return self.conn.execute(
+            "SELECT MAX(trashed_at) FROM files WHERE state='trashed'"
+        ).fetchone()[0]
+
+    def trash_count(self) -> int:
+        return self.conn.execute("SELECT COUNT(*) FROM events WHERE state='trashed'").fetchone()[0]
+
+    def journal_add(self, rows: list[tuple]) -> None:
+        """rows: (user_id, action, file, src, dst, ok, error)."""
+        now = int(time.time())
+        self.conn.executemany(
+            "INSERT INTO journal(at, user_id, action, file, src, dst, ok, error)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            [(now, *r) for r in rows],
+        )
+
+    def journal_last(self, limit: int) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT at, action, ok, error FROM journal ORDER BY id DESC LIMIT ?", (limit,)
+            )
+        ]
+
     # ------------------------------------------------------------------ cache table (SPEC §4.6)
     def cache_get(self, fid: int, variant: str) -> dict | None:
         r = self.conn.execute(
@@ -657,4 +819,5 @@ class VigieDB:
             "events": c.execute("SELECT COUNT(*) FROM events WHERE state='active'").fetchone()[0],
             "skipped": c.execute("SELECT COUNT(*) FROM skipped").fetchone()[0],
             "pending_probe": self.count_pending_probe(),
+            "trash_count": self.trash_count(),
         }

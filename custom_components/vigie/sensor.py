@@ -65,6 +65,8 @@ class IndexSensor(VigieEntity, SensorEntity):
             "stills": files.get("still"),
             "events_total": rt.stats.get("events"),
             "skipped": p.skipped,
+            "trash_count": rt.stats.get("trash_count"),
+            "delete_available": bool(rt.trash and rt.trash.enabled),
             "watch_mode": rt.watch_mode,
             "cache_bytes": rt.cache.stats["cache_bytes"] if rt.cache else None,
             "posters_pending": rt.cache.stats["posters_pending"] if rt.cache else None,

@@ -63,9 +63,19 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   - `hev1` is remuxed to `hvc1` + faststart on first play; moov-last is served at once and remuxed in the background.
   - Eviction stays inside the cache folder; an unwritable cache falls back to originals; a failed poster isn't retried.
   Done when: a poster is generated on the first request in < 1.5 s at 512² HEVC; 320 px thumbs are ≤ 25 KB; the backfill yields to on-demand requests (test); remux produces `hvc1` + moov-first; the cap evicts by `last_used` and never deletes files outside the cache table.
-- [ ] **1.7 Trash.** Delete, restore, purge, journal, startup checks, repair issue.
+- [x] **1.7 Trash.** Delete, restore, purge, journal, startup checks, repair issue.
+  - The P16 file-system spy passes.
+  - Cross-device moves copy, then remove; a failed copy keeps the source; a partial failure rolls back.
+  - A restore clash moves nothing; the trash never overwrites and purge never touches unknown files.
+  - Purge respects the clock and retention 0.
+  - Viewers are refused; a trash inside the recordings folder disables delete and raises a repair issue.
+  - Edge cases fixed: name reuse while the old file is trashed (`orig_name`, the trashed event's key steps aside); ignore lists expire instead of using timers.
   Done when: P16 safety tests pass (file system spy shows no other writes to `sorted/`; a cross-device copy failure keeps the source; a restore name clash moves nothing; purge ignores unknown files and skips when the clock is wrong); non-admins are refused.
-- [ ] 🔎 **Audit C.**
+- [x] 🔎 **Audit C.** 2026-12-14, against SPEC §4.5–4.7. The spec was updated in two places to match decisions:
+  - `hev1` is remuxed on first play for every client, not only WebKit.
+  - The poster base is 960 px.
+
+  Cache integrity is enforced lazily: a missing cache file drops its row on access. No shortcuts were found: every write path into `sorted/` is covered by the spy test.
 - [ ] **1.8 Config flow, options, translations, diagnostics, brand.**
   Done when: flow tests cover every validation error; FR + EN translations are complete; diagnostics redact camera names and contain no URLs or tokens; brand icons are in place; hassfest + HACS validation pass locally.
 

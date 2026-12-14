@@ -203,10 +203,10 @@ All media views are `HomeAssistantView` with `requires_auth = True`.
 
 | URL | Serves |
 |---|---|
-| `/api/vigie/clip/{file_id}` | The best playable file: the remuxed copy if one is needed and ready, otherwise the original. If a remux is needed but not ready and the client is WebKit with `hev1`, it remuxes now, waiting at most 15 s, then serves. |
+| `/api/vigie/clip/{file_id}` | The best playable file: the remuxed copy if one is needed and ready, otherwise the original. A `hev1` clip is remuxed on first play for every client, waiting at most 15 s. It's lossless and takes about 0.1 s, and it avoids guessing user agents. A moov-at-end clip is served as is and remuxed in the background. |
 | `/api/vigie/clip/{file_id}?download=1` | The original file with `Content-Disposition: attachment; filename="<original name>"` (RFC 5987 encoded). |
 | `/api/vigie/still/{file_id}?width=N` | A still, resized to the nearest of 160/320/640/1280 px wide, cached as JPEG q≈75; no `width` → the original. `width` and `height` are the only query params HA lets vary without re-signing, so one signature covers every size. |
-| `/api/vigie/poster/{event_key}?width=N` | The clip's poster at 1 s (or at 0 s if the clip is shorter), generated on demand if missing, in the same sizes. |
+| `/api/vigie/poster/{event_key}?width=N` | The clip's poster at 1 s (or at 0 s if the clip is shorter), generated on demand if missing. ffmpeg renders it at most 960 px wide, and 160/320/640 sizes are derived from that. |
 
 An expired or invalid signature returns 401 and counts as a failed login in HA's ban middleware, so the card never retries in a loop (§6.6).
 

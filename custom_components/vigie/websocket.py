@@ -25,6 +25,7 @@ from .const import (
 )
 from .db import Changes, Filters
 from .names import FLAG_NAMES, TYPES, mask_from_types, types_from_mask
+from .trash import TrashError
 
 CLIP_URL = "/api/vigie/clip/{}"
 STILL_URL = "/api/vigie/still/{}"
@@ -177,7 +178,8 @@ async def ws_config(hass: HomeAssistant, connection, msg) -> None:
             ],
             "types": [{"key": t, "icon": TYPE_ICONS[t]} for t in TYPES],
             "cameras": cams,
-            "can_delete": connection.user.is_admin,
+            "can_delete": connection.user.is_admin and rt.trash is not None and rt.trash.enabled,
+            "trash_problem": rt.trash.problem if rt.trash else None,
             "retention_days": s.retention_days,
             "link_ttl_s": s.link_ttl_min * 60,
             "time_zone": str(rt.tz),
@@ -387,7 +389,127 @@ async def ws_subscribe(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg_id)
 
 
+# --------------------------------------------------------------------------- trash (admin)
+def _trash_error(connection, msg, err: TrashError) -> None:
+    code = "not_found" if err.key == "event_not_found" else "home_assistant_error"
+    connection.send_error(
+        msg["id"], code, str(err), translation_key=err.key, translation_domain=DOMAIN
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/delete", vol.Required("key"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete(hass: HomeAssistant, connection, msg) -> None:
+    try:
+        rt = _runtime(hass)
+        n = await rt.trash.async_delete(msg["key"], connection.user.id)
+    except NotReady:
+        _not_ready(connection, msg)
+    except TrashError as err:
+        _trash_error(connection, msg, err)
+    else:
+        connection.send_result(msg["id"], {"trashed": n})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "vigie/restore", vol.Required("key"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_restore(hass: HomeAssistant, connection, msg) -> None:
+    try:
+        rt = _runtime(hass)
+        n = await rt.trash.async_restore(msg["key"], connection.user.id)
+    except NotReady:
+        _not_ready(connection, msg)
+    except TrashError as err:
+        _trash_error(connection, msg, err)
+    else:
+        connection.send_result(msg["id"], {"restored": n})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/trash",
+        vol.Optional("limit", default=40): vol.All(int, vol.Range(min=1, max=MAX_LIMIT)),
+        vol.Optional("before"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_trash(hass: HomeAssistant, connection, msg) -> None:
+    try:
+        rt = _runtime(hass)
+    except NotReady:
+        _not_ready(connection, msg)
+        return
+    try:
+        before = decode_cursor(msg["before"]) if "before" in msg else None
+    except vol.Invalid:
+        connection.send_error(msg["id"], "invalid_format", "bad cursor")
+        return
+    rows = await rt.store.call("trashed_events", msg["limit"] + 1, before)
+    more = len(rows) > msg["limit"]
+    rows = rows[: msg["limit"]]
+    files = await rt.store.call("trashed_files_of_events", [r["id"] for r in rows])
+    p = Presenter(hass, rt, connection)
+    days = rt.settings.retention_days
+    events = []
+    for r in rows:
+        ev = p.event(r, files[r["id"]])
+        ev["thumbs"] = []  # trashed files aren't served; the list shows badges + time only
+        ev["trashed_at"] = r["trashed_at"]
+        ev["purge_at"] = r["trashed_at"] + days * 86400 if days > 0 else None
+        events.append(ev)
+    connection.send_result(
+        msg["id"],
+        {
+            "events": events,
+            "next_cursor": encode_cursor(rows[-1]["trashed_at"], rows[-1]["id"]) if rows else None,
+            "has_more": more,
+            "retention_days": days,
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "vigie/purge",
+        vol.Exclusive("key", "what"): str,
+        vol.Exclusive("all", "what"): True,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_purge(hass: HomeAssistant, connection, msg) -> None:
+    if "key" not in msg and not msg.get("all"):
+        connection.send_error(msg["id"], "invalid_format", "give key or all")
+        return
+    try:
+        rt = _runtime(hass)
+        n = await rt.trash.async_purge(
+            msg.get("key"), connection.user.id, everything=bool(msg.get("all"))
+        )
+    except NotReady:
+        _not_ready(connection, msg)
+    except TrashError as err:
+        _trash_error(connection, msg, err)
+    else:
+        connection.send_result(msg["id"], {"deleted": n})
+
+
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for cmd in (ws_config, ws_events, ws_days, ws_event, ws_sign, ws_status, ws_subscribe):
+    for cmd in (
+        ws_config,
+        ws_events,
+        ws_days,
+        ws_event,
+        ws_sign,
+        ws_status,
+        ws_subscribe,
+        ws_delete,
+        ws_restore,
+        ws_trash,
+        ws_purge,
+    ):
         websocket_api.async_register_command(hass, cmd)
