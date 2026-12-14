@@ -528,7 +528,7 @@ export class VigieCard extends LitElement {
     }
     const idx = this.sc?.index;
     if (idx && idx.phase === "scanning") {
-      return html`<div class="banner" role="status"><span>${t("probing", { p: idx.progress })}</span>
+      return html`<div class="banner" role="status"><span>${t("indexing", { p: idx.progress })}</span>
         <div class="bar"><div style="width:${idx.progress}%"></div></div></div>`;
     }
     return nothing;

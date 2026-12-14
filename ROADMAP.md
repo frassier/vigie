@@ -103,7 +103,10 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - Expiring thumbnails are refreshed per visible event.
   - Custom windowing replaces `@lit-labs/virtualizer` (see PERF.md). Pagination, "large title = current day", sticky behaviour, re-fetching pages with expiring thumbs.
   Done when: P1 < 500 ms and P2 pass at 50,000 files with the measurements logged, and scrolling 18 months reaches the 2020 event.
-- [ ] 🔎 **Audit D.**
+- [x] 🔎 **Audit D.** 2026-12-14.
+  - Fixed: the indexing banner said "probing" while scanning and promised file counts the push messages don't carry; it now shows a percentage.
+  - The spec's §6.1 now describes the exact windowing; the diagnostic profile test is cleaned up.
+  - Known and scheduled: editor labels (2.10), detail pane (2.8), calendar and Today button in the header (2.6).
 - [ ] **2.4 Expand + player.** Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
   Done when: screenshots match refs 03/04; P8 is asserted; Playwright plays and seeks in Chromium and WebKit through the card; the unsupported-HEVC path is shown via a forced probe.
 - [ ] **2.5 ⋮ menu, download, delete, undo, Corbeille.**

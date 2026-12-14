@@ -315,7 +315,12 @@ Errors use standard codes (`not_found`, `unauthorized`, `invalid_format`, `home_
 - TypeScript + Lit 3 (bundled), built by Vite as **one ES module**. The bundle has to be under **100 KB gzipped**; the target is 45 KB.
 - The integration serves it at `/vigie_static/vigie-card.<version>.js` and loads it in the frontend with `frontend.add_extra_js_url`, so no dashboard resource is needed and the version in the file name busts caches.
 - Icons are `ha-icon` with MDI names. Only `ha-card`, `ha-icon` and `ha-form` (in the editor) are HA elements the card depends on; 2026.12 removed the `mwc-*` and `ha-list*` elements, so the card avoids them.
-- Virtualization: `@lit-labs/virtualizer`, if a measurement shows it adds under 12 KB gzipped. Otherwise a small custom virtualizer (fixed-height estimate plus measured heights). The decision is logged in CLAUDE.md.
+- **Virtualization: exact custom windowing** (`card/src/window.ts`):
+  - Collapsed rows have fixed CSS heights (day header 72 px, event 162 px, or 66 px without thumbnails).
+  - Offsets are prefix sums, and the visible range is found by binary search after one `scrollTop` read per animation frame.
+  - Only the expanded row is measured.
+
+  `@lit-labs/virtualizer` was tried first and replaced: it lost smoothness as the list grew (P2 log in `docs/perf/PERF.md`).
 - Responsive breakpoints are driven by **the card's own width** (ResizeObserver), not the viewport: under 720 px is phone layout, 720 px and up is two panes.
 
 ### 6.2 Visual spec, phone (from the references, 1080 px screenshots ÷ 2.75 dpr)
@@ -392,7 +397,7 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
 | State | Shown |
 |---|---|
 | Loading (first page) | 4 skeleton rows: badge circle + two text bars + thumbnail squares, with a shimmer. It appears only after 150 ms, to avoid a flash. |
-| Indexing (first install) | A banner over the feed: "Indexation en cours… 12 340 / 50 000 fichiers", with a progress bar. Events already indexed show below. |
+| Indexing (first install) | A banner over the feed: "Indexation en cours… 42 %", with a progress bar. Events already indexed show below. |
 | Empty (no events at all) | `mdi:cctv` icon, "Aucun enregistrement pour l'instant", and the configured folder name for admins. |
 | Empty (filters) | "Aucun événement ne correspond aux filtres" + "Réinitialiser les filtres". |
 | Empty (day) | "Aucun événement ce jour-là" + "Jour précédent avec des événements". |

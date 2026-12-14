@@ -11,10 +11,7 @@ test("profile fling scroll", async ({ page, browserName }) => {
   await cdp.send("Profiler.enable");
   await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
   await cdp.send("Profiler.start");
-  await card(page).locator(".feed").evaluate(async (feed: HTMLElement) => {
-    if (process.env.DEEP) {} // placeholder: replaced below
-  }).catch(() => undefined);
-  if (process.env.DEEP) {
+  if (process.env.DEEP) { // profile inside a long list (~9,000 loaded events)
     await card(page).locator(".feed").evaluate(async (feed: HTMLElement) => {
       const host = (feed.getRootNode() as ShadowRoot).host as any;
       while (host.events.length < 9000 && host.hasMore) {

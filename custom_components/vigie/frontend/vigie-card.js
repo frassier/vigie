@@ -824,7 +824,7 @@ const re = {
   "empty.filters.title": "Aucun événement ne correspond aux filtres",
   "empty.day.title": "Aucun événement ce jour-là",
   "empty.day.action": "Jour précédent avec des événements",
-  indexing: "Indexation en cours… {n} / {total} fichiers",
+  indexing: "Indexation en cours… {p} %",
   probing: "Analyse des vidéos… {p} %",
   "error.connection": "Connexion perdue. Nouvelle tentative…",
   "error.integration_missing": "L'intégration Vigie n'est pas installée ou pas configurée.",
@@ -903,7 +903,7 @@ const re = {
   "empty.filters.title": "No events match these filters",
   "empty.day.title": "No events that day",
   "empty.day.action": "Previous day with events",
-  indexing: "Indexing… {n} / {total} files",
+  indexing: "Indexing… {p} %",
   probing: "Reading videos… {p} %",
   "error.connection": "Connection lost. Retrying…",
   "error.integration_missing": "The Vigie integration isn't installed or set up.",
@@ -1620,7 +1620,7 @@ const qt = "0.1.0", Wt = 720, Jt = 150, Yt = 320, ne = class ne extends R {
     if (this.connLost)
       return g`<div class="banner warn" role="status">${x(H.alert, 20)}${e("error.connection")}</div>`;
     const t = this.sc?.index;
-    return t && t.phase === "scanning" ? g`<div class="banner" role="status"><span>${e("probing", { p: t.progress })}</span>
+    return t && t.phase === "scanning" ? g`<div class="banner" role="status"><span>${e("indexing", { p: t.progress })}</span>
         <div class="bar"><div style="width:${t.progress}%"></div></div></div>` : u;
   }
   renderFeed(e) {
