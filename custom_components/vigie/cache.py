@@ -99,6 +99,8 @@ class MediaCache:
         self._nice = shutil.which("nice")
         self.stats: dict[str, Any] = {"cache_bytes": 0, "posters_pending": 0, "remux_pending": 0}
         self._failed: set[tuple[int, str]] = set()  # don't retry broken files every request
+        self._cursor: dict[str, int | None] = {"poster": None, "remux": None}
+        self._counted_at = 0.0
 
     # ------------------------------------------------------------------ lifecycle
     async def async_start(self) -> bool:
@@ -363,20 +365,49 @@ class MediaCache:
                     async with asyncio.timeout(600):
                         await self._wake.wait()
 
+    async def _next_batch(self, kind: str, since: int) -> list[dict]:
+        """Next rows needing work, continuing from the cursor (newest first).
+
+        [] means the pass reached the end; the cursor then wraps to the newest for the next pass.
+        Rows that already failed are skipped while advancing, so they can't keep the loop busy.
+        """
+        variant = f"p{POSTER_BASE}" if kind == "poster" else "remux"
+        for _ in range(50):
+            cur = self._cursor.get(kind)
+            if kind == "poster":
+                rows = await self.store.call("pending_posters", variant, 20, cur)
+            else:
+                rows = await self.store.call("pending_remux", since, 10, cur)
+            if not rows:
+                self._cursor[kind] = None
+                return []
+            self._cursor[kind] = min(r["ts"] for r in rows)
+            todo = [
+                r
+                for r in rows
+                if (r["id"], variant) not in self._failed
+                and (r["id"], variant) not in self._inflight
+            ]
+            if todo:
+                return todo
+        return []
+
     async def _backfill_round(self, now: float) -> bool:
         since = int(now - REMUX_RECENT_DAYS * 86400)
-        self.stats["posters_pending"] = await self.store.call(
-            "count_pending_posters", f"p{POSTER_BASE}"
-        )
-        self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
+        if now - self._counted_at > 60:  # full counts are O(n): at most once a minute
+            self._counted_at = now
+            self.stats["posters_pending"] = await self.store.call(
+                "count_pending_posters", f"p{POSTER_BASE}"
+            )
+            self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
         jobs: list[Callable[[], Awaitable[Any]]] = []
-        for f in await self.store.call("pending_posters", f"p{POSTER_BASE}", 20):
+        for f in await self._next_batch("poster", since):
             path = os.path.join(self.media_dir, f["name"])
             jobs.append(
                 lambda f=f, path=path: self._bg(f, "p960", lambda: self._render_poster(f, path))
             )
         if not jobs:
-            for f in await self.store.call("pending_remux", since, 10):
+            for f in await self._next_batch("remux", since):
                 full = await self.store.call("file_by_id", f["id"])
                 path = os.path.join(self.media_dir, f["name"])
                 jobs.append(

@@ -126,6 +126,25 @@ async def test_backfill_waits_for_requests(hass, entry, media):
     assert list((media["cache"] / "posters").iterdir())
 
 
+async def test_backfill_finishes_and_goes_idle(hass, entry, media):
+    """Cursor-based: bounded rounds, then idle; a broken clip can't keep it spinning."""
+    names = [f"Garage_00_20261213{h:02d}{m:02d}00_cour_person.mp4" for h in range(10, 13) for m in range(0, 60, 4)]
+    put(media, *names)
+    (media["sorted"] / "Garage_00_20261213090000_cour_car.mp4").write_bytes(b"\x00" * 2048)  # broken
+    await setup(hass, entry)
+    cache = entry.runtime_data.cache
+    rounds = 0
+    while await cache._backfill_round(time.time()):
+        rounds += 1
+        assert rounds < 10, "backfill does not converge"
+    posters = list((media["cache"] / "posters").glob("*-960.jpg"))
+    assert len(posters) == len(names)  # every good clip has its poster
+    assert rounds <= 3  # 45 clips in pages of 20
+    # idle now: further rounds find nothing to do, despite the broken clip
+    assert await cache._backfill_round(time.time()) is False
+    assert await cache._backfill_round(time.time()) is False
+
+
 async def test_eviction_respects_cap_and_folder(hass, entry, media, hass_client, tmp_path):
     put(media, STILL)
     await setup(hass, entry)

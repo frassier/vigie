@@ -130,6 +130,8 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - Committed docs use placeholders (`$MEDIA`, OWNER). The owner's copies with real paths are `*.yours.md` (git-ignored).
   - `tools/public_check.sh` scans tracked files and all history against `dev/.private-patterns` (git-ignored). Run it before any push.
   - `tools/set_owner.sh USER` fills in the GitHub owner.
+- 2026-12-14: **"Bulk" change notices are soft and throttled** (the P14 fresh install found this). They're one refresh per 5 s at most, with no skeleton, and never happen while an event is open, a menu or dialog is up, the list is scrolled, or the desktop player is playing; the pill counts them instead.
+- 2026-12-14: **A plain HA config doesn't need `allowlist_external_dirs`** for `/media` (P14). INSTALL.md keeps it as a fallback note.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
@@ -142,8 +144,16 @@ Run these from the repo root on Windows:
 - **Commit:** `… exec -w /work devbox bash tools/dev/commit.sh "message"`. It refuses if `.env` files or the HA config would be committed.
 - **After changing integration code:** `docker compose -f dev/compose.yaml restart ha`.
 - **PowerShell quoting:** it mangles nested quotes in `bash -c "…"`, so put anything complex in a script under `tools/dev/`.
-- **New dev HA:** delete `dev/ha-config` and `dev/.env.test`, copy `dev/ha-template/configuration.yaml` into `dev/ha-config/`, start `ha`, then run `uv run python tools/dev/onboard.py` in devbox.
+- **New dev HA:** delete `dev/ha-config` and `dev/.env.test`, copy `dev/ha-template/configuration.yaml` into `dev/ha-config/`, start `ha`, then run these in devbox: `uv run python tools/dev/onboard.py`, `uv run python tools/dev/setup_entry.py`, `uv run python tools/dev/setup_dashboard.py`.
+- **Card:** `… exec -w /work/card devbox npm run build`, which typechecks, builds into `custom_components/vigie/frontend/` and checks the size. Then restart `ha`: the bundle URL carries its hash. Run `npx vitest run` for the unit tests.
+- **Screenshots:** set `STEP=x.y` when running a spec; screenshots land in `docs/screens/x.y/`. `tools/dev/contact_sheet.py` builds sheets for review.
+- **P14 fresh install:** `powershell -File tools/dev/fresh_install.ps1`, run from Windows.
+- **Before publishing:** `… exec -w /work devbox bash tools/public_check.sh` must say `PUBLIC CHECK OK`.
 
 ## Status
-- Phases 0–3 are done (spec approved 2026-12-14). **M0 is done:** dev environment, test data, Spike 1 and Spike 2 proven, Audit A.
-- **Next: M1 step 1.1.** The parser and MP4 reader exist with tests, so it's mostly ticking: add the MP4-reader-vs-ffprobe test against the pool. Then 1.2 (the DB exists; add progress-sensor phases), 1.3 (watcher unit tests, polling mode, the rescan button), and so on.
+- **MVP milestone reached (M0–M3), 2026-12-14.** Backend, card, docs and the public-safe repo are done. 239 pytest, 36 vitest and 79 e2e tests are green. P1–P16 are in `docs/perf/PERF.md`.
+- **Waiting on the user:**
+  1. Publish to GitHub (INSTALL.md §2).
+  2. Install on the server (`INSTALL.yours.md` has the real paths).
+  3. Send back `docs/USER-CHECKLIST.yours.md` results with the debug reports.
+- **Next (fresh chat): M4 polish.** Start with 4.1, fixing the user's checklist findings, then 4.2–4.6 in ROADMAP.md. Re-read the North star first.

@@ -83,6 +83,25 @@ A clip is delivered like the pipeline does (copy, then atomic rename into `sorte
 |---|---|---|
 | File renamed in → row visible in the open card | < 2 s | **309 ms** |
 
+## Full pass for the MVP (ROADMAP 3.1), 2026-12-14
+The whole Playwright suite ran one test at a time on chrome-phone, chrome-desktop and webkit-phone: **79 passed, 0 failed** (44 skipped by design: layout-specific tests, opt-in diagnostics).
+| # | Criterion | Result |
+|---|---|---|
+| P1 | First events, p75 at 4× CPU | **89 ms** (p50 81, max 91) |
+| P2 | Fling deep in 3 months at 4× | **57 fps, 3.0% long frames** (earlier run: 60 / 0.2%) |
+| P3 | Bundle | **37.4 KB gz** |
+| P5 | File → visible in the open card | **306 ms** |
+| P7 | Thumbnails before the first scroll | **10 requests, 7.9 KB max** |
+| P8 | Videos loaded at once | **≤ 1** (e2e) |
+| P9 | States at both sizes | **10 states × 2 sizes** in `docs/screens/2.9/states/` |
+| P10 | Error messages | **every backend key in fr+en**; no raw text in any state |
+| P11 | Keyboard only | **pass** (desktop) |
+| P12 | Themes | Netatmo, HA light and HA dark screenshots in `docs/screens/3.1/themes/` |
+| P13 | axe-core in the card | **0 findings of any severity** (3 themes × 2 sizes) |
+| P14 | INSTALL.md on a fresh HA | **pass** (`tools/dev/fresh_install.ps1`). A plain config did *not* need `allowlist_external_dirs`. |
+| P15 | hassfest | **0 invalid**. The HACS action runs once the repo is on GitHub. |
+| P16 | No writes into recordings | **pass** (file-system spy test) |
+
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
 2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.

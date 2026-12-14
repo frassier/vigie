@@ -784,16 +784,19 @@ class VigieDB:
             )
         ]
 
-    def pending_posters(self, variant: str, limit: int) -> list[dict]:
-        """Newest clips of events without stills that have no poster yet."""
+    def pending_posters(self, variant: str, limit: int, before_ts: int | None = None) -> list[dict]:
+        """Clips of events without stills that have no poster yet, newest first, older than
+        `before_ts` (a cursor: each backfill round continues where the last stopped instead of
+        re-scanning past every done poster, which made the backfill quadratic)."""
         return [
             dict(r)
             for r in self.conn.execute(
-                "SELECT f.id, f.name, f.duration FROM events e JOIN files f ON f.id = e.clip_id"
-                " WHERE e.state='active' AND e.still_count=0 AND f.state='active' AND f.probed=1"
+                "SELECT f.id, f.name, f.duration, e.ts FROM events e JOIN files f ON f.id = e.clip_id"
+                " WHERE e.state='active' AND e.ts < ? AND e.still_count=0 AND f.state='active'"
+                " AND f.probed=1"
                 " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=f.id AND c.variant=?)"
                 " ORDER BY e.ts DESC LIMIT ?",
-                (variant, limit),
+                (before_ts if before_ts is not None else 1 << 62, variant, limit),
             )
         ]
 
@@ -805,17 +808,18 @@ class VigieDB:
             (variant,),
         ).fetchone()[0]
 
-    def pending_remux(self, since_ts: int, limit: int) -> list[dict]:
-        """Recent clips that need a streamable copy (hev1 tag or moov at the end) and lack one."""
+    def pending_remux(self, since_ts: int, limit: int, before_ts: int | None = None) -> list[dict]:
+        """Recent clips that need a streamable copy (hev1 tag or moov at the end) and lack one,
+        newest first, older than the `before_ts` cursor."""
         return [
             dict(r)
             for r in self.conn.execute(
-                "SELECT id, name, codec_tag, moov_first FROM files WHERE kind='clip'"
-                " AND state='active' AND probed=1 AND ts >= ?"
+                "SELECT id, name, codec_tag, moov_first, ts FROM files WHERE kind='clip'"
+                " AND state='active' AND probed=1 AND ts >= ? AND ts < ?"
                 " AND (codec_tag='hev1' OR moov_first=0)"
                 " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=files.id AND c.variant='remux')"
                 " ORDER BY ts DESC LIMIT ?",
-                (since_ts, limit),
+                (since_ts, before_ts if before_ts is not None else 1 << 62, limit),
             )
         ]
 
