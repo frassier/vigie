@@ -17,7 +17,7 @@ test("row edges don't clip the ⋮ circle or the badges", async ({ page }, info)
   const problems = await c.evaluate((host) => {
     const root = host.shadowRoot!;
     const out: string[] = [];
-    const rows = [...root.querySelectorAll<HTMLElement>(".ev:not(.expanded)")].slice(0, 12);
+    const rows = [...root.querySelectorAll<HTMLElement>(".ev:not(.expanded)")].slice(0, 30);
     for (const row of rows) {
       // Inside the row's box = inside its highlight (selected/expanded/menu) and never clipped.
       const r = row.getBoundingClientRect();
@@ -26,6 +26,12 @@ test("row edges don't clip the ⋮ circle or the badges", async ({ page }, info)
         if (b.top < r.top - 0.5 || b.left < r.left - 0.5 || b.right > r.right + 0.5) {
           out.push(`${el.className} at ${Math.round(b.top - r.top)}px from the row top sticks out of the row`);
         }
+      }
+      // The first still lines up under the title (snap scrolling once shifted long strips left).
+      const thumb = row.querySelector<HTMLElement>(".thumbs .thumb");
+      const titles = row.querySelector<HTMLElement>(".titles");
+      if (thumb && titles && Math.abs(thumb.getBoundingClientRect().left - titles.getBoundingClientRect().left) > 1) {
+        out.push(`first still ${Math.round(thumb.getBoundingClientRect().left - titles.getBoundingClientRect().left)}px off the title`);
       }
       // The line joins the previous row, except on a day's first row.
       const head = row.querySelector<HTMLElement>(".spine-head");

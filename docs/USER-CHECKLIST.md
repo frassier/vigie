@@ -3,7 +3,7 @@
 Everything else is tested automatically: 239 backend tests, 35 card unit tests, and about 120 browser tests in Chrome and Safari's engine, at phone and computer sizes, against a test Home Assistant with 50,000 generated clips. These items need your real phone, server, network and clips.
 
 **How to report.** For each item, reply with its number and **OK**, or with what happened. When something looks wrong:
-1. Tap the big title **5 times** to open the debug overlay.
+1. Tap a day heading such as **Aujourd'hui** **5 times** to open the debug overlay.
 2. Tap **Copier le rapport**.
 3. Paste it into your message. It contains no links, passwords or file names.
 
@@ -38,7 +38,7 @@ Turn Wi-Fi off, then repeat **1.3** and **1.5**.
    ```bash
    ls -la $MEDIA/trash/ | tail -5
    ```
-3. In the card, open the **🗑 Corbeille** (title bar) → **Restaurer**. Is the file back in `sorted/`, with the same name?
+3. In the card, open the **🗑 Corbeille** (right end of the filter bar) → **Restaurer**. Is the file back in `sorted/`, with the same name?
    ```bash
    ls -la $MEDIA/sorted/ | grep "<the time of that event, e.g. 20261214153012>"
    ```

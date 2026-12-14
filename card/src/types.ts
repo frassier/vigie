@@ -64,6 +64,8 @@ export interface CardConfig {
   page_size?: number;
   sync_url?: boolean;
   show_motion?: boolean;
+  /** Show the big title (default false: calendar and trash go into the filter bar). */
+  show_title?: boolean;
   language?: "auto" | "fr" | "en";
   debug?: boolean;
 }

@@ -28,7 +28,9 @@ const VERSION = "0.1.2";
 
 const EDITOR = {
   fr: {
-    title: "Titre", theme: "Thème", theme_netatmo: "Netatmo (sombre)", theme_ha: "Thème de Home Assistant",
+    title: "Titre", show_title: "Afficher le titre de la carte",
+    show_title_help: "Masqué : le calendrier et la corbeille passent dans la barre des filtres (idéal quand la carte a sa propre page).",
+    theme: "Thème", theme_netatmo: "Netatmo (sombre)", theme_ha: "Thème de Home Assistant",
     layout: "Disposition", auto: "Automatique", layout_phone: "Une colonne", layout_split: "Deux volets",
     layout_help: "Automatique : deux volets à partir de 720 px de large.",
     locations: "Emplacements proposés", locations_help: "Vide : tous les emplacements configurés.",
@@ -39,7 +41,9 @@ const EDITOR = {
     sync_url: "Garder les filtres dans l'adresse", language: "Langue", debug: "Mode débogage",
   },
   en: {
-    title: "Title", theme: "Theme", theme_netatmo: "Netatmo (dark)", theme_ha: "Home Assistant theme",
+    title: "Title", show_title: "Show the card title",
+    show_title_help: "Hidden: the calendar and trash buttons move into the filter bar (best when the card has its own page).",
+    theme: "Theme", theme_netatmo: "Netatmo (dark)", theme_ha: "Home Assistant theme",
     layout: "Layout", auto: "Automatic", layout_phone: "One column", layout_split: "Two panes",
     layout_help: "Automatic: two panes from 720 px wide.",
     locations: "Offered locations", locations_help: "Empty: every configured location.",
@@ -127,6 +131,7 @@ export class VigieCard extends LitElement {
     const L = EDITOR[lang];
     return {
       schema: [
+        { name: "show_title", selector: { boolean: {} } },
         { name: "title", selector: { text: {} } },
         { type: "grid", name: "", schema: [
           { name: "theme", selector: { select: { mode: "dropdown", options: [
@@ -977,18 +982,17 @@ export class VigieCard extends LitElement {
     const height = this.config.height ?? (this.isPanel ? "calc(100dvh - var(--header-height, 56px))" : "80vh");
     return html`
       <ha-card class="card ${this.split ? "split" : ""}" style="--vg-height:${height}" role="region" aria-label=${this.config.title ?? t("title")}>
-        <div class="header">
-          <div class="titlebar">
-            ${this.view === "trash"
-              ? html`<button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
-                     <h1>${t("trash.title")}</h1>`
-              : html`<h1 @click=${this.onTitleTap}>${title}</h1>
-                     <button class="iconbtn" aria-label=${t("calendar")} title=${t("calendar")} aria-expanded=${this.calOpen}
-                       @click=${() => { this.calOpen = !this.calOpen; }}>${icon(I.calendar)}</button>
-                     ${this.canDelete() ? html`<button class="iconbtn" aria-label=${t("trash.open")} title=${t("trash.open")}
-                       @click=${this.openTrash}>${icon(I.delete)}</button>` : nothing}`}
-          </div>
-          ${this.view === "feed" ? this.renderChips() : html`<div style="height:12px"></div>`}
+        <div class="header ${this.showTitle ? "" : "notitle"}">
+          ${this.view === "trash"
+            ? html`<div class="titlebar">
+                <button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
+                <h1>${t("trash.title")}</h1></div>`
+            : this.showTitle
+              ? html`<div class="titlebar"><h1 @click=${this.onTitleTap}>${title}</h1>${this.renderTools()}</div>`
+              : nothing}
+          ${this.view === "feed"
+            ? this.showTitle ? this.renderChips() : html`<div class="filterbar">${this.renderChips()}${this.renderTools()}</div>`
+            : html`<div style="height:12px"></div>`}
           <div class="divider"></div>
         </div>
         ${this.renderBanner()}
@@ -1020,6 +1024,32 @@ export class VigieCard extends LitElement {
       </ha-card>`;
   }
 
+  /** The title is off by default (show_title): the card usually has its own page, whose
+   *  toolbar already names it, so the calendar and trash buttons join the filter bar. */
+  private get showTitle(): boolean {
+    return this.config.show_title === true;
+  }
+
+  private renderTools() {
+    const t = this.t;
+    return html`<div class="tools">
+      <button class="iconbtn" aria-label=${t("calendar")} title=${t("calendar")} aria-expanded=${this.calOpen}
+        @click=${() => { this.calOpen = !this.calOpen; }}>${icon(I.calendar)}</button>
+      ${this.canDelete() ? html`<button class="iconbtn" aria-label=${t("trash.open")} title=${t("trash.open")}
+        @click=${this.openTrash}>${icon(I.delete)}</button>` : nothing}</div>`;
+  }
+
+  /** A mouse wheel scrolls the chip row sideways when it overflows (no swipe on a computer). */
+  private onChipsWheel = (e: WheelEvent) => {
+    const row = e.currentTarget as HTMLElement;
+    if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const max = row.scrollWidth - row.clientWidth;
+    const next = Math.max(0, Math.min(max, row.scrollLeft + e.deltaY));
+    if (next === row.scrollLeft) return; // at an end: let the page scroll
+    row.scrollLeft = next;
+    e.preventDefault();
+  };
+
   private renderChips() {
     if (!this.sc) return html`<div class="chips"></div>`;
     const t = this.t;
@@ -1027,7 +1057,7 @@ export class VigieCard extends LitElement {
     const locs = this.sc.locations.filter((l) => !this.config.locations?.length || this.config.locations.includes(l.key));
     let types = (this.config.types?.length ? this.config.types : TYPE_KEYS) as TypeKey[];
     if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
-    return html`<div class="chips" role="toolbar" aria-label=${t("filters.label")}>
+    return html`<div class="chips" role="toolbar" aria-label=${t("filters.label")} @wheel=${this.onChipsWheel}>
       ${locs.map((l) => html`<button class="chip loc" aria-pressed=${this.filters.locations.includes(l.key)}
           @click=${() => this.toggleLocation(l.key)} @contextmenu=${(e: Event) => this.only("location", l.key, e)}
           @pointerdown=${(e: PointerEvent) => this.pressStart("location", l.key, e)}
@@ -1090,7 +1120,8 @@ export class VigieCard extends LitElement {
         ${repeat(win, (it) => it.id, (it, j) => html`<div class="slot"
             style="transform:translateY(${offsets[first + j]}px)" data-key=${it.kind === "event" ? it.ev.key : nothing}>
           ${it.kind === "day"
-            ? html`<div class="dayhead" role="heading" aria-level="2">${dayLabel(it.day, today, this.uiLang, t)}</div>`
+            ? html`<div class="dayhead" role="heading" aria-level="2"
+                @click=${this.showTitle ? nothing : this.onTitleTap}>${dayLabel(it.day, today, this.uiLang, t)}</div>`
             : this.renderEvent(it.ev, lastOfDay.has(it.ev.key), firstOfDay.has(it.ev.key))}</div>`)}
       </div>
     </div>`;
@@ -1188,7 +1219,12 @@ export class VigieCard extends LitElement {
   private renderThumbs(ev: VgEvent) {
     if (!ev.thumbs.length) return nothing;
     // only a strip that overflows is a scroll container (each one costs compositing)
-    return html`<div class="thumbs ${ev.thumbs.length > 3 ? "scroll" : ""}">${ev.thumbs.map((th) => html`<div class="thumb">
+    // A strip that scrolls must be reachable by keyboard (axe: scrollable-region-focusable): it
+    // takes focus, and ←/→ scroll it natively.
+    const scroll = ev.thumbs.length > 3;
+    return html`<div class="thumbs ${scroll ? "scroll" : ""}" tabindex=${scroll ? 0 : nothing}
+        role=${scroll ? "group" : nothing} aria-label=${scroll ? this.t("thumbs.label", { n: ev.thumbs.length }) : nothing}
+        >${ev.thumbs.map((th) => html`<div class="thumb">
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
           @error=${(e: Event) => this.onThumbError(e, ev.key)} /></div>`)}</div>`;
   }

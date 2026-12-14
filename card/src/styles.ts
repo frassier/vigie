@@ -104,6 +104,27 @@ export const styles = css`
     margin: 0 calc(-1 * var(--vg-gutter)); padding-left: var(--vg-gutter); padding-right: var(--vg-gutter);
   }
   .chips::-webkit-scrollbar { display: none; }
+  /* No title (default): the chips and the calendar/trash buttons share one bar. */
+  .header.notitle { padding-top: 4px; }
+  .titlebar .tools { display: flex; gap: 4px; }
+  .filterbar { display: flex; align-items: flex-start; }
+  .filterbar .chips {
+    flex: 1; min-width: 0; margin-right: 0; padding-right: 24px;
+    /* a soft edge before the buttons, so a cut chip reads as "scroll for more" */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+  .split .filterbar .chips { -webkit-mask-image: none; mask-image: none; padding-right: 8px; }
+  .filterbar .tools { display: flex; flex: none; padding-top: 7px; margin-right: -6px; }
+  /* Desktop (two panes): chips wrap, so every filter is visible without scrolling (user report). */
+  .split .chips { flex-wrap: wrap; overflow-x: visible; }
+  .split .chipsep { align-self: stretch; }
+  /* A mouse but a narrow card: the wheel scrolls the row (see onChipsWheel); show a thin bar too. */
+  @media (hover: hover) and (pointer: fine) {
+    .chips { scrollbar-width: thin; scrollbar-color: var(--vg-line) transparent; }
+    .chips::-webkit-scrollbar { display: block; height: 6px; }
+    .chips::-webkit-scrollbar-thumb { background: var(--vg-line); border-radius: 3px; }
+  }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px;
     border-radius: 17px; background: var(--vg-chip); color: var(--vg-text); white-space: nowrap;
@@ -190,7 +211,12 @@ export const styles = css`
     display: flex; gap: var(--vg-gap); overflow: hidden;
     padding: 14px var(--vg-gutter) 0 var(--vg-text-x);
   }
-  .thumbs.scroll { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  /* scroll-padding: snapping aligns the first still under the title, not at the strip's edge
+     (it started 52 px left, over the timeline line). The strip paints above the line when scrolled. */
+  .thumbs.scroll { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+                   scroll-padding-left: var(--vg-text-x); position: relative; z-index: 1; }
+  .ev.expanded .thumbs.scroll { scroll-padding-left: var(--vg-gutter); }
+  .thumbs.scroll:focus-visible { outline: 2px solid var(--vg-person); outline-offset: -2px; border-radius: 8px; }
   .thumbs::-webkit-scrollbar { display: none; }
   .ev.expanded .thumbs { padding-left: var(--vg-gutter); padding-top: 10px; }
   .thumb {

@@ -33,7 +33,8 @@ test("every option in the visual editor reaches the card", async ({ page }) => {
   await editBtn.click();
   const form = page.locator("ha-dialog ha-form, hui-dialog-edit-card ha-form").first();
   await expect(form).toBeVisible({ timeout: 15_000 });
-  for (const label of ["Thème", "Disposition", "Types proposés", "Événements par page", "Mode débogage"]) {
+  for (const label of ["Afficher le titre de la carte", "Thème", "Disposition", "Types proposés",
+                       "Événements par page", "Mode débogage"]) {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   }
   mkdirSync(`/work/docs/screens/${STEP}`, { recursive: true });
@@ -54,7 +55,7 @@ test("every option in the visual editor reaches the card", async ({ page }) => {
              chips: [...c.shadowRoot.querySelectorAll(".chip")].map((e: any) => e.textContent.trim()) };
   }, DEEP);
 
-  await change({ title: "Caméras", theme: "ha", layout: "phone", types: ["person", "car"], show_motion: false,
+  await change({ show_title: true, title: "Caméras", theme: "ha", layout: "phone", types: ["person", "car"], show_motion: false,
                  page_size: 60, height: "700px", language: "en", sync_url: false, debug: false,
                  locations: ["cour", "sonnette"], default_filters: { types: ["person"] } });
   const p = await preview();

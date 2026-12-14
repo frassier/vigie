@@ -27,7 +27,8 @@ Everything is available in the visual editor. In YAML:
 
 ```yaml
 type: custom:vigie-card
-title: Fil d'actualité          # default: "Fil d'actualité" / "Activity"
+show_title: false               # default false: no title, calendar and trash sit in the filter bar
+title: Fil d'actualité          # shown when show_title is true; default "Fil d'actualité" / "Activity"
 theme: netatmo                  # netatmo (dark, default) | ha (follows your Home Assistant theme)
 layout: auto                    # auto (two panes from 720 px wide) | phone | split
 locations: [cour, sonnette]     # location chips offered; empty = all
@@ -40,7 +41,7 @@ height: 800px                   # default: full height in a Panel view, else 80v
 page_size: 40                   # events per page, 10-200
 sync_url: true                  # keep filters in the address (#vigie=…), shareable and bookmarkable
 language: auto                  # auto | fr | en
-debug: false                    # debug overlay (also: tap the title 5 times)
+debug: false                    # debug overlay (also: tap a day heading 5 times, or the title if shown)
 ```
 
 ## Using it

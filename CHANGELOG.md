@@ -3,6 +3,9 @@
 ## 0.1.2
 - Fixed: the selected row's highlight now covers the whole ⋮ circle (rows have room at the top).
 - Fixed: a camera image without type tags in its name no longer adds "Mouvement" to an event that already has types.
+- Fixed: on a computer, every filter chip can be reached. With two panes the chips wrap onto a second line; in a narrow window, the mouse wheel scrolls the row and a thin scrollbar shows.
+- Fixed: in a row with 4 or more images, the image strip started 52 px to the left, over the timeline line; it now lines up under the title. The strip can also be reached with the keyboard.
+- New: `show_title` (default **off**). Without the title, the calendar and Corbeille buttons sit at the end of the filter bar, and 5 taps on a day heading open the debug overlay. Set `show_title: true` to get the big title back.
 - Added: `tools/jpeg_meta.py`, which shows what a camera JPEG carries besides the picture (read-only).
 
 ## 0.1.1

@@ -18,7 +18,8 @@ test("5 taps open it; the copied report has no links, tokens or file names", asy
     await c.locator("vigie-player .play").click();
     await page.waitForTimeout(1500);
   }
-  for (let i = 0; i < 5; i++) await c.locator("h1").click({ delay: 20 });
+  // the title is hidden by default (show_title): 5 taps on a day heading open the overlay
+  for (let i = 0; i < 5; i++) await c.locator(".dayhead").first().click({ delay: 20 });
   const dbg = c.locator(".debug");
   await expect(dbg).toBeVisible();
   await expect(dbg).toContainText("first_events");
@@ -39,6 +40,6 @@ test("5 taps open it; the copied report has no links, tokens or file names", asy
   expect(report).toContain("first_events");
   expect(report).not.toMatch(/https?:|authSig|access_token|\/api\/|\/media\/|\.mp4|\.jpg|Garage|Terrasse_00|Doorbell/);
   // five more taps close it
-  for (let i = 0; i < 5; i++) await c.locator("h1").click({ delay: 20 });
+  for (let i = 0; i < 5; i++) await c.locator(".dayhead").first().click({ delay: 20 });
   await expect(dbg).toHaveCount(0);
 });

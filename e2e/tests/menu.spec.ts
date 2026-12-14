@@ -88,5 +88,5 @@ test("a viewer can download but not delete", async ({ page }) => {
   // the viewer's profile language may differ: check structure, not words
   await expect(c.locator(".menu button")).toHaveCount(1);
   await expect(c.locator(".menu .danger")).toHaveCount(0);
-  await expect(c.locator(".titlebar .iconbtn")).toHaveCount(1); // the calendar only: no Corbeille
+  await expect(c.locator(".tools .iconbtn")).toHaveCount(1); // the calendar only: no Corbeille
 });

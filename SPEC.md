@@ -419,9 +419,11 @@ layout: auto                    # auto | phone | split
 page_size: 40
 sync_url: true
 show_motion: true
+show_title: false               # user, 2026-12-14: hidden by default (the card has its own page)
 language: auto                  # auto | fr | en
 debug: false
 ```
+- **`show_title`** (default false): with no title, the calendar and Corbeille buttons sit at the right end of the chip bar, and 5 taps on a day heading open the debug overlay. The Corbeille view always shows its back button and title.
 - The editor uses `getConfigForm()` with `ha-form` selectors.
 - `getStubConfig` returns `{}`. `getCardSize()` returns 12. `getGridOptions()` returns `{columns: "full", rows: "auto", min_rows: 8}`.
 - `window.customCards` registers the card with a name, a description and `preview: false`.

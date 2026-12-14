@@ -58,6 +58,21 @@ describe("Lovelace API", () => {
     expect(reloads.length).toBe(2);
     vi.useRealTimers();
   });
+  it("hides the title by default and puts the calendar into the filter bar", async () => {
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card" });
+    document.body.appendChild(c);
+    await c.updateComplete;
+    const root = c.renderRoot as ShadowRoot;
+    expect(root.querySelector("h1")).toBeNull();
+    expect(root.querySelector(".filterbar .tools button[aria-expanded]")).not.toBeNull();
+    c.setConfig({ type: "custom:vigie-card", show_title: true });
+    await c.updateComplete;
+    expect(root.querySelector(".titlebar h1")).not.toBeNull();
+    expect(root.querySelector(".titlebar .tools button[aria-expanded]")).not.toBeNull();
+    expect(root.querySelector(".filterbar")).toBeNull();
+    c.remove();
+  });
   it("asks for the full width", () => {
     const c = make();
     expect(c.getGridOptions().columns).toBe("full");

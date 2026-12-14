@@ -7,7 +7,8 @@ test("fresh install: the view shows events and plays a clip", async ({ page }) =
   await openSignedIn(page, "/dashboard-cameras/fil-actualite");
   const c = card(page);
   await expect(c.locator(".ev").first()).toBeVisible({ timeout: 60_000 });
-  await expect(c.locator("h1")).toHaveText("Fil d'actualité");
+  // default: no title; the calendar sits in the filter bar
+  await expect(c.locator(".filterbar .tools .iconbtn").first()).toBeVisible();
   await c.locator(".ev button.chev").first().click();
   await c.locator("vigie-player .play").click();
   await expect.poll(() => c.locator("vigie-player video").evaluate((v: HTMLVideoElement) => v.currentTime),

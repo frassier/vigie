@@ -179,6 +179,13 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 ## M4: polish (after the user's checklist results)
 - [ ] **4.1 Fix the findings from the user's checklist.**
 - [ ] **4.2 Visual polish.** Motion (expand/collapse 200 ms ease-out, row highlight, skeleton shimmer), the HA light theme, edge cases (very long camera names, 8+ stills, 1:1 clips), RTL-safe layout.
+  - **Desktop detail pane** (user, 2026-12-14: "feels a bit empty"). Below the player there are only the title and two buttons, then empty space. Fill it with useful content, not decoration:
+    1. The event's **stills** as a large strip (once the user's JPEGs are sorted), opening the lightbox.
+    2. **Clip facts** in one quiet line: duration, resolution, codec, file size.
+    3. **"Same place, around then":** the 4–6 neighbouring events from the same location (±2 h) as small thumbnail rows, clickable, so you can follow someone across clips.
+    4. **Previous/next** buttons with their keyboard hints (↑/↓).
+    5. On tall screens, **let the player grow to fit the height** instead of leaving a gap.
+  - Compare at 1440×900 and 1920×1080 against the Netatmo desktop-like density. Check that P1/P2 don't regress, because the neighbours query runs only on selection.
   Done when: reviewed screenshots exist for each case.
 - [ ] **4.3 Accessibility.** axe-core with 0 serious or critical violations (P13); screen-reader labels checked; reduced-motion respected.
 - [ ] **4.4 Performance re-run.** P1–P8 re-measured after the polish; no regressions above 10%.

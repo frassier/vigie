@@ -142,7 +142,7 @@ In NPM, open your Home Assistant **Proxy Host**:
 
 ## 7. Check that it works
 
-Follow [docs/USER-CHECKLIST.md](docs/USER-CHECKLIST.md). It takes about 10 minutes, on your phone and on a computer. When something looks wrong, tap the title **5 times** to open the debug overlay, tap **Copier le rapport**, and paste the report into your message. It contains no links, passwords or file names.
+Follow [docs/USER-CHECKLIST.md](docs/USER-CHECKLIST.md). It takes about 10 minutes, on your phone and on a computer. When something looks wrong, tap a day heading such as **Aujourd'hui** 5 times (or the title, if you turned it on) to open the debug overlay, tap **Copier le rapport**, and paste the report into your message. It contains no links, passwords or file names.
 
 ---
 

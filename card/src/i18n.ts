@@ -2,6 +2,7 @@
 const fr = {
   title: "Fil d'actualité",
   "feed.label": "Événements",
+  "thumbs.label": "{n} images",
   today: "Aujourd'hui",
   yesterday: "Hier",
   "type.person": "Personne",
@@ -86,6 +87,7 @@ export type StrKey = keyof typeof fr;
 const en: Record<StrKey, string> = {
   title: "Activity",
   "feed.label": "Events",
+  "thumbs.label": "{n} images",
   today: "Today",
   yesterday: "Yesterday",
   "type.person": "Person",
