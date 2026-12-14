@@ -7,6 +7,8 @@ import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./player";
+import "./trash-view";
+import type { ConfirmRequest } from "./trash-view";
 import { styles, tokens } from "./styles";
 import { H_DAY, H_EVENT, H_EVENT_BARE, buildOffsets, indexAt, visibleRange } from "./window";
 import {
@@ -110,6 +112,150 @@ export class VigieCard extends LitElement {
   constructor() {
     super();
     this.addEventListener("vg-download", (e) => void this.download((e as CustomEvent).detail.key));
+    this.addEventListener("vg-toast", (e) => this.showToast((e as CustomEvent).detail.msg));
+    this.addEventListener("vg-confirm", (e) => { this.confirm = (e as CustomEvent).detail as ConfirmRequest; });
+    this.addEventListener("vg-restored", () => { this.staleFeed = true; });
+    this.addEventListener("keydown", (e) => this.onKeyDown(e));
+  }
+
+  // ------------------------------------------------------------------ menu, confirm, delete (SPEC §6.4)
+  @state() private menu?: { key: string; top: number; right: number };
+  @state() private confirm?: ConfirmRequest;
+  @state() private view: "feed" | "trash" = "feed";
+  private staleFeed = false;
+  private menuOpener?: HTMLElement;
+  private menuScrollTop = 0;
+
+  private onKeyDown(e: KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    if (this.confirm) this.confirm = undefined;
+    else if (this.menu) this.closeMenu();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  private canDownload(ev: VgEvent) {
+    return ev.has_clip;
+  }
+
+  private canDelete() {
+    return !!this.sc?.can_delete;
+  }
+
+  private openMenu(ev: VgEvent, e: Event) {
+    e.stopPropagation();
+    const btn = e.currentTarget as HTMLElement;
+    const card = this.renderRoot.querySelector(".card")!.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    this.menuOpener = btn;
+    this.menuScrollTop = this.feed?.scrollTop ?? 0;
+    this.menu = { key: ev.key, top: r.bottom - card.top + 2, right: Math.max(8, card.right - r.right) };
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLButtonElement>(".menu button")?.focus());
+  }
+
+  private closeMenu() {
+    this.menu = undefined;
+    this.menuOpener?.focus();
+  }
+
+  private askDelete(key: string) {
+    this.menu = undefined;
+    const days = this.sc?.retention_days ?? 30;
+    this.confirm = {
+      title: this.t("confirm.title"),
+      body: days > 0 ? this.t("confirm.body", { days }) : this.t("confirm.body_never"),
+      ok: this.t("delete"),
+      danger: true,
+      run: () => this.deleteEvent(key),
+    };
+  }
+
+  private async deleteEvent(key: string) {
+    const ev = this.events.find((e) => e.key === key);
+    try {
+      await this.api.call({ type: "vigie/delete", key });
+    } catch (err) {
+      this.showToast(this.t(errorKey(err)));
+      return;
+    }
+    this.events = this.events.filter((e) => e.key !== key);
+    if (this.expanded === key) this.expanded = undefined;
+    if (this.selected === key) this.selected = undefined;
+    this.showToast(this.t("toast.deleted"), { label: this.t("undo"), run: () => void this.undoDelete(key, ev) });
+  }
+
+  private async undoDelete(key: string, ev?: VgEvent) {
+    try {
+      await this.api.call({ type: "vigie/restore", key });
+      const fresh = (await this.api.refresh([key])).events[0] ?? ev;
+      if (fresh && !this.events.some((e) => e.key === key)) this.insertSorted(fresh);
+      this.showToast(this.t("toast.restored"));
+    } catch (err) {
+      this.showToast(this.t(errorKey(err)));
+    }
+  }
+
+  private async runConfirm() {
+    const c = this.confirm;
+    this.confirm = undefined;
+    await c?.run();
+  }
+
+  private openTrash() {
+    this.menu = undefined;
+    this.expanded = undefined;
+    this.view = "trash";
+  }
+
+  private closeTrash() {
+    this.view = "feed";
+    if (this.staleFeed) {
+      this.staleFeed = false;
+      void this.reload();
+    }
+  }
+
+  private renderMenu() {
+    const m = this.menu;
+    if (!m) return nothing;
+    const ev = this.events.find((e) => e.key === m.key);
+    if (!ev) return nothing;
+    const t = this.t;
+    return html`<div class="menu-catcher" @click=${() => this.closeMenu()}></div>
+      <div class="menu" role="menu" style="top:${m.top}px;right:${m.right}px"
+          @keydown=${(e: KeyboardEvent) => this.menuKeys(e)}>
+        ${this.canDownload(ev) ? html`<button role="menuitem" @click=${() => { this.menu = undefined; void this.download(ev.key); }}>
+          ${icon(I.download)}${t("menu.download")}</button>` : nothing}
+        ${this.canDelete() ? html`<button role="menuitem" class="danger" @click=${() => this.askDelete(ev.key)}>
+          ${icon(I.delete)}${t("menu.delete")}</button>` : nothing}
+      </div>`;
+  }
+
+  private menuKeys(e: KeyboardEvent) {
+    const items = [...this.renderRoot.querySelectorAll<HTMLButtonElement>(".menu button")];
+    const i = items.indexOf((this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") items[(i + 1) % items.length]?.focus();
+    else if (e.key === "ArrowUp") items[(i - 1 + items.length) % items.length]?.focus();
+    else if (e.key === "Tab") this.menu = undefined;
+    else return;
+    e.preventDefault();
+  }
+
+  private renderConfirm() {
+    const c = this.confirm;
+    if (!c) return nothing;
+    const t = this.t;
+    return html`<div class="scrim" @click=${(e: Event) => { if (e.target === e.currentTarget) this.confirm = undefined; }}>
+      <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="vg-dlg-t" aria-describedby="vg-dlg-b">
+        <h2 id="vg-dlg-t">${c.title}</h2>
+        <p id="vg-dlg-b">${c.body}</p>
+        <div class="row">
+          <button class="cancel" @click=${() => { this.confirm = undefined; }}>${t("cancel")}</button>
+          <button class=${c.danger ? "danger" : ""} @click=${() => void this.runConfirm()}>${c.ok}</button>
+        </div>
+      </div></div>`;
   }
 
   connectedCallback() {
@@ -366,6 +512,8 @@ export class VigieCard extends LitElement {
     const feed = this.feed;
     if (!feed) return;
     const top = feed.scrollTop;
+    // the menu is anchored to a row: close it once the feed has really moved
+    if (this.menu && Math.abs(top - this.menuScrollTop) > 24) this.menu = undefined;
     const { items, offsets } = this.feedModel();
     const r = visibleRange(offsets, top, this.viewH);
     if (r.first !== this.range.first || r.last !== this.range.last) this.range = r;
@@ -495,16 +643,24 @@ export class VigieCard extends LitElement {
       <ha-card class="card ${this.split ? "split" : ""}" style="--vg-height:${height}">
         <header>
           <div class="titlebar">
-            <h1>${title}</h1>
+            ${this.view === "trash"
+              ? html`<button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
+                     <h1>${t("trash.title")}</h1>`
+              : html`<h1>${title}</h1>
+                     ${this.canDelete() ? html`<button class="iconbtn" aria-label=${t("trash.open")} title=${t("trash.open")}
+                       @click=${this.openTrash}>${icon(I.delete)}</button>` : nothing}`}
           </div>
-          ${this.renderChips()}
+          ${this.view === "feed" ? this.renderChips() : html`<div style="height:12px"></div>`}
           <div class="divider"></div>
         </header>
         ${this.renderBanner()}
         <div class="body">
-          ${this.renderFeed(today)}
-          ${this.split ? this.renderDetail() : nothing}
+          ${this.view === "trash"
+            ? html`<vigie-trash class="feed" .api=${this.api} .sc=${this.sc} .t=${t} .lang=${this.uiLang}></vigie-trash>`
+            : html`${this.renderFeed(today)}${this.split ? this.renderDetail() : nothing}`}
         </div>
+        ${this.renderMenu()}
+        ${this.renderConfirm()}
         ${this.toast
           ? html`<div class="toast" role="status">${this.toast.msg}
               ${this.toast.action ? html`<button @click=${() => { const a = this.toast?.action; this.toast = undefined; a?.run(); }}>
@@ -598,6 +754,7 @@ export class VigieCard extends LitElement {
     const spineTop = 33 + (n - 1) * 21 + 4;
     const title = eventTitle(ev.types, t);
     return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
+        ${this.menu?.key === ev.key ? "menuopen" : ""}
         ${last ? "last" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
         role="article" aria-label="${title}, ${ev.time}, ${this.locName(ev.location)}" data-key=${ev.key}>
       <div class="spine" style="--spine-top:${spineTop}px"></div>
@@ -612,7 +769,10 @@ export class VigieCard extends LitElement {
             ? html`<button class="iconbtn" aria-expanded=${expanded} aria-label=${t(expanded ? "collapse" : "expand")}
                 @click=${() => this.toggle(ev)}>${icon(expanded ? I.chevronUp : I.chevronDown)}</button>`
             : nothing}
-          <button class="iconbtn" aria-label=${t("more")} aria-haspopup="menu">${icon(I.dots)}</button>
+          ${this.canDownload(ev) || this.canDelete()
+            ? html`<button class="iconbtn" aria-label=${t("more")} aria-haspopup="menu"
+                aria-expanded=${this.menu?.key === ev.key} @click=${(e: Event) => this.openMenu(ev, e)}>${icon(I.dots)}</button>`
+            : nothing}
         </div>
       </div>
       ${expanded ? html`<div class="player-wrap">${this.renderPlayer(ev, false)}</div>` : nothing}

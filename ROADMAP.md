@@ -115,7 +115,10 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - Play and seek to 80% work in Chrome and WebKit; HEVC shows the format message in Chrome and plays in WebKit.
   - Re-sign-once is unit-tested. Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
   Done when: screenshots match refs 03/04; P8 is asserted; Playwright plays and seeks in Chromium and WebKit through the card; the unsupported-HEVC path is shown via a forced probe.
-- [ ] **2.5 ⋮ menu, download, delete, undo, Corbeille.**
+- [x] **2.5 ⋮ menu, download, delete, undo, Corbeille.**
+  - The menu matches ref 05: row tint, right-aligned panel, red delete.
+  - e2e in Chrome and WebKit: delete → undo, delete → restore from the Corbeille, delete → delete for good (confirmed), download gives an .mp4, and the viewer sees no delete and no Corbeille.
+  - Fixed: a tiny auto-scroll closed the menu; it now closes after > 24 px of scroll.
   Done when: the screenshot matches ref 05; e2e covers delete → undo → restore → delete → purge from the Corbeille as admin; a non-admin user sees no delete items.
 - [ ] **2.6 Filters + calendar + persistence.**
   Done when: chips filter correctly (e2e against the manifest counts); "Seulement" works; the calendar shows per-day counts and jumps; filters survive a reload via localStorage and the hash.

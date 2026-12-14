@@ -207,6 +207,7 @@ export const styles = css`
   .placeholder { color: var(--vg-muted); display: grid; place-items: center; height: 100%; font-size: 16px; }
 
   /* ---------------------------------------------------------------- overlays */
+  .menu-catcher { position: absolute; inset: 0; z-index: 19; }
   .menu {
     position: absolute; z-index: 20; min-width: 242px; background: var(--vg-raised); border-radius: 12px;
     padding: 6px 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
