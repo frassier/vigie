@@ -15,7 +15,7 @@ import aiohttp
 HA = os.environ.get("HA_URL", "http://ha:8123")
 env = dict(
     line.split("=", 1)
-    for line in (Path(__file__).resolve().parents[2] / "dev/.env.test").read_text().splitlines()
+    for line in (Path(os.environ.get("VIGIE_ENV_FILE") or Path(__file__).resolve().parents[2] / "dev/.env.test")).read_text().splitlines()
     if "=" in line and not line.startswith("#")
 )
 HDR = {"Authorization": f"Bearer {env['HA_TOKEN']}"}

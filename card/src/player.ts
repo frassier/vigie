@@ -107,6 +107,10 @@ export class VigiePlayer extends LitElement {
     this.unload();
   }
 
+  get isPlaying() {
+    return this.phase === "playing";
+  }
+
   /** Move keyboard focus to the player (card shortcut Enter on desktop). */
   focusPlayer() {
     this.box?.focus();

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import "../src/vigie-card";
 
 const make = () => document.createElement("vigie-card") as HTMLElement & {
@@ -32,6 +32,31 @@ describe("Lovelace API", () => {
     expect(copied).toContain("Vigie debug report");
     expect(c.renderRoot.querySelector("textarea")).toBeNull(); // cleaned up
     c.remove();
+  });
+  it("bulk change notices never close an open event; otherwise one soft refresh per 5 s", async () => {
+    vi.useFakeTimers();
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card" });
+    const reloads: unknown[] = [];
+    c.reload = (o: unknown) => { reloads.push(o); return Promise.resolve(); };
+    c.load = "ready";
+    c.events = [{ key: "a", day: "2026-12-14", thumbs: [] }];
+    c.expanded = "a";
+    c.onPush({ kind: "bulk" });
+    c.onPush({ kind: "bulk" });
+    expect(c.pending).toBe(2);
+    expect(c.expanded).toBe("a");
+    c.expanded = undefined;
+    c.pending = 0;
+    for (let i = 0; i < 5; i++) c.onPush({ kind: "bulk" });
+    vi.advanceTimersByTime(100);
+    expect(reloads).toEqual([{ soft: true }]); // five notices, one refresh
+    c.onPush({ kind: "bulk" });
+    vi.advanceTimersByTime(4000);
+    expect(reloads.length).toBe(1); // not before 5 s
+    vi.advanceTimersByTime(1100);
+    expect(reloads.length).toBe(2);
+    vi.useRealTimers();
   });
   it("asks for the full width", () => {
     const c = make();

@@ -14,7 +14,7 @@ from pathlib import Path
 import aiohttp
 
 HA = os.environ.get("HA_URL", "http://ha:8123")
-env = dict(line.split("=", 1) for line in (Path(__file__).resolve().parents[2] / "dev/.env.test")
+env = dict(line.split("=", 1) for line in (Path(os.environ.get("VIGIE_ENV_FILE") or Path(__file__).resolve().parents[2] / "dev/.env.test"))
            .read_text().splitlines() if "=" in line and not line.startswith("#"))
 
 
@@ -44,7 +44,7 @@ async def main(card_extra: dict) -> None:
                            show_in_sidebar=True)
             print("dashboard created:", r["success"])
         config = {"views": [{
-            "title": "Fil d'actualité", "path": "fil-actualite", "panel": True,
+            "title": "Fil d'actualité", "path": "fil-actualite", "type": "panel",  # as in INSTALL.md 5b
             "cards": [{"type": "custom:vigie-card", **card_extra}],
         }]}
         r = await call(type="lovelace/config/save", url_path="dashboard-cameras", config=config)

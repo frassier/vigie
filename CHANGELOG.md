@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0: first version (MVP)
+
+**Timeline card**
+- Netatmo-style "Fil d'actualité": day sections, a timeline with a badge per detection, still thumbnails, an inline player, and the ⋮ menu (download, delete).
+- Phone layout with inline expansion. From 720 px wide, two panes: list on the left, player and details on the right.
+- Filters by location and detection, "Seulement" (right-click or long-press), and a calendar with daily activity dots. Filters are kept in the address and the browser.
+- Live updates: new clips appear within a second, or behind a "N nouveaux événements" pill when you've scrolled down.
+- Corbeille (trash): undo after delete, restore, delete for good, empty.
+- Full keyboard control, Netatmo dark theme or your Home Assistant theme (light and dark), French and English.
+- Debug overlay (tap the title 5 times) with a copyable report that contains no links, tokens or file names.
+
+**Integration**
+- UI setup (folders, cameras, location names) and options (retention, link validity, cache size, detection mode).
+- Background index of the recordings folder (SQLite), updated from file events plus a periodic check. Paced so Home Assistant never stalls: 66,000 files indexed in about 30 s.
+- Authenticated media with HTTP range requests, short-lived signed links, thumbnails and posters, and lossless streamable copies for clips iPhones can't play directly.
+- Trash with restore and an automatic purge after 30 days. The recordings folder is never written to except by those moves.
+- `sensor.vigie_index`, `button.vigie_rescan`, diagnostics with names redacted, and a Repair when the trash can't be used.

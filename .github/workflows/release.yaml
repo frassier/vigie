@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check versions match the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          grep -q "\"version\": \"$tag\"" custom_components/vigie/manifest.json
+      - name: Zip the integration (for manual installs)
+        run: cd custom_components && zip -r ../vigie.zip vigie -x '*/__pycache__/*'
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: vigie.zip
+          generate_release_notes: true

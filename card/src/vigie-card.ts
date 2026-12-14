@@ -52,6 +52,7 @@ const EDITOR = {
 };
 const SPLIT_MIN = 720;
 const SKELETON_DELAY = 150;
+const BULK_MIN_GAP = 5000; // ms between soft refreshes caused by "bulk" change notices
 const THUMB_W = 320;
 
 type LoadState = "init" | "loading" | "ready" | "error";
@@ -82,6 +83,8 @@ export class VigieCard extends LitElement {
   private api = new Api(() => this.hass, this.diag);
   private cursor: string | null = null;
   private loadingMore = false;
+  private bulkTimer?: number;
+  private lastBulk = 0;
   private unsub?: () => Promise<void>;
   private ro?: ResizeObserver;
   private started = false;
@@ -236,7 +239,7 @@ export class VigieCard extends LitElement {
   }
 
   private player(): (HTMLElement & { toggle(): void; toggleMute(): void; fullscreen(): Promise<void>;
-                                    play(): Promise<void>; focusPlayer(): void }) | null {
+                                    play(): Promise<void>; focusPlayer(): void; isPlaying: boolean }) | null {
     const sel = this.split ? ".detail vigie-player" : `.ev.expanded vigie-player`;
     return this.renderRoot.querySelector(sel);
   }
@@ -289,6 +292,8 @@ export class VigieCard extends LitElement {
   private setDebug(open: boolean) {
     this.debugOpen = open;
     window.clearInterval(this.statusTimer);
+    window.clearTimeout(this.bulkTimer);
+    this.bulkTimer = undefined;
     this.diagUnsub?.();
     this.diagUnsub = undefined;
     if (!open) return;
@@ -516,6 +521,8 @@ export class VigieCard extends LitElement {
     this.rowRO?.disconnect();
     this.observedFeed = undefined;
     window.clearInterval(this.statusTimer);
+    window.clearTimeout(this.bulkTimer);
+    this.bulkTimer = undefined;
     this.diagUnsub?.();
     void this.unsub?.().catch(() => undefined);
     this.unsub = undefined;
@@ -579,19 +586,26 @@ export class VigieCard extends LitElement {
     await this.reload();
   }
 
-  private async reload() {
+  /** Load the first page. `soft`: a background refresh that keeps the list on screen and the
+   *  open event open (used for "bulk" change notices, e.g. during the first indexing). */
+  private async reload(opts: { soft?: boolean } = {}) {
     const gen = ++this.gen;
-    this.load = "loading";
+    const soft = !!opts.soft && this.load === "ready";
     this.loadError = undefined;
-    this.showSkeleton = false;
-    const timer = window.setTimeout(() => { if (this.load === "loading") this.showSkeleton = true; }, SKELETON_DELAY);
-    this.expanded = undefined;
+    let timer: number | undefined;
+    if (!soft) {
+      this.load = "loading";
+      this.showSkeleton = false;
+      timer = window.setTimeout(() => { if (this.load === "loading") this.showSkeleton = true; }, SKELETON_DELAY);
+      this.expanded = undefined;
+    }
     this.pending = 0;
     try {
       const [sc, page] = await Promise.all([this.sc ? Promise.resolve(this.sc) : this.api.config(),
                                             this.api.events(this.filters, this.pageSize)]);
       if (gen !== this.gen) return;
       this.sc = sc;
+      if (soft && this.expanded && !page.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
       this.events = page.events;
       this.cursor = page.next_cursor;
       this.hasMore = page.has_more;
@@ -644,8 +658,22 @@ export class VigieCard extends LitElement {
       return;
     }
     if (m.kind === "bulk") {
-      if (!this.scrolled && !this.filters.day_to) void this.reload();
-      else this.pending += 1;
+      // Many changes at once (first indexing, a big delivery). Never pull the list from under
+      // the user: while they're watching or acting, just announce. Otherwise refresh softly,
+      // at most every 5 s (indexing sends one notice per batch).
+      if (this.scrolled || this.filters.day_to || this.expanded || this.menu || this.confirm
+          || this.lightbox || (this.split && this.player()?.isPlaying)) {
+        this.pending += 1;
+        return;
+      }
+      if (this.bulkTimer === undefined) {
+        const wait = Math.max(0, BULK_MIN_GAP - (Date.now() - this.lastBulk));
+        this.bulkTimer = window.setTimeout(() => {
+          this.bulkTimer = undefined;
+          this.lastBulk = Date.now();
+          void this.reload({ soft: true });
+        }, wait);
+      }
       return;
     }
     if (m.kind === "removed" && m.key) {
@@ -946,8 +974,8 @@ export class VigieCard extends LitElement {
       : this.config.title ?? t("title");
     const height = this.config.height ?? (this.isPanel ? "calc(100dvh - var(--header-height, 56px))" : "80vh");
     return html`
-      <ha-card class="card ${this.split ? "split" : ""}" style="--vg-height:${height}">
-        <header>
+      <ha-card class="card ${this.split ? "split" : ""}" style="--vg-height:${height}" role="region" aria-label=${this.config.title ?? t("title")}>
+        <div class="header">
           <div class="titlebar">
             ${this.view === "trash"
               ? html`<button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
@@ -960,7 +988,7 @@ export class VigieCard extends LitElement {
           </div>
           ${this.view === "feed" ? this.renderChips() : html`<div style="height:12px"></div>`}
           <div class="divider"></div>
-        </header>
+        </div>
         ${this.renderBanner()}
         <div class="body">
           ${this.view === "trash"
@@ -1055,7 +1083,7 @@ export class VigieCard extends LitElement {
     const first = Math.min(this.range.first, items.length - 1);
     const last = Math.min(this.range.last, items.length - 1);
     const win = first <= last ? items.slice(first, last + 1) : [];
-    return html`<div class="feed" role="feed" aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
+    return html`<div class="feed" role="region" aria-label=${t("feed.label")} aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
       <div class="spacer" style="height:${offsets[items.length]}px">
         ${repeat(win, (it) => it.id, (it, j) => html`<div class="slot"
             style="transform:translateY(${offsets[first + j]}px)" data-key=${it.kind === "event" ? it.ev.key : nothing}>

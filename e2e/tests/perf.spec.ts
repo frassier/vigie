@@ -8,6 +8,9 @@ import { card, openSignedIn } from "./helpers/auth";
 
 const OUT = "/work/test-data/perf/card.json";
 
+// P1/P2/P7 are phone criteria (SPEC §7); the deep scroll checks server paging, one engine is enough.
+test.beforeEach(({}, info) => test.skip(info.project.name !== "chrome-phone", "measured on chrome-phone"));
+
 function save(name: string, data: unknown) {
   mkdirSync("/work/test-data/perf", { recursive: true });
   const all = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};

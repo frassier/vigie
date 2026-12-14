@@ -2,7 +2,14 @@
 .env
 .env.*
 dev/.env.test
+dev/.env.fresh
 dev/ha-config/
+dev/fresh-config/
+dev/fresh-result.txt
+# copies of the install docs with the owner's real server path filled in (never published)
+*.yours.md
+dev/.private-patterns
+dev/.scrub-rules
 # generated data and outputs
 test-data/
 playwright-report/

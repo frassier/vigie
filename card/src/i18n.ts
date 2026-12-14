@@ -1,6 +1,7 @@
 // UI strings (SPEC §6.9). Keys of backend errors match their translation_key.
 const fr = {
   title: "Fil d'actualité",
+  "feed.label": "Événements",
   today: "Aujourd'hui",
   yesterday: "Hier",
   "type.person": "Personne",
@@ -84,6 +85,7 @@ export type StrKey = keyof typeof fr;
 
 const en: Record<StrKey, string> = {
   title: "Activity",
+  "feed.label": "Events",
   today: "Today",
   yesterday: "Yesterday",
   "type.person": "Person",

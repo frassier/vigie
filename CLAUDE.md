@@ -17,8 +17,8 @@ Re-read this, ROADMAP.md and the relevant SPEC.md section at the start of every 
 - Never `/config/www`, `/local/`, or static paths for media. Media goes only through authenticated views and signed links (1 h).
 
 **Where you may work**
-- Work only inside `this repository's folder\`.
-- `../_reference-netatmo/` is **read-only**: never modify, move or rename anything there.
+- Work only inside this repository's folder.
+- `../_reference-netatmo/` (a sibling folder, outside the repository: the Netatmo screenshots) is **read-only**: never modify, move or rename anything there.
 - Before opening, listing or using any other path (videos, Documents, Downloads, other projects, drives), **ask first**, naming the exact path and why. Never browse or search the user's folders.
 
 **Data and credentials**
@@ -123,6 +123,14 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Thumbnails stay `loading="lazy"`.** Eager loading doubled the requests before the first scroll (P7).
 - 2026-12-14: **Icons** are inline `@mdi/js` paths, not `ha-icon`: no icon-set download before the first paint.
 - 2026-12-14: **P2 method.** Realistic decaying flings (6,000 px/s, ×0.998/ms), measured inside an already-loaded 3-month list. Details in PERF.md.
+
+- 2026-12-14: **Accessibility (axe, P13).** The list is `role="region"` with the label "Événements"; `role="feed"` requires article-only children. The card is a labelled region, and the header is a plain div (a nested `<header>` banner landmark isn't allowed). The HA theme's red is replaced by `#b3261e` in light themes and `#ff8a80` in dark ones for contrast.
+- 2026-12-14: **e2e tests run one at a time** (`workers: 1`): they share one dev HA and its data. The a11y test has its own dashboard, `vigie-a11y`. Timing tests (P1/P2/P7) run in `chrome-phone` only.
+- 2026-12-14: **Public repo hygiene.**
+  - Committed docs use placeholders (`$MEDIA`, OWNER). The owner's copies with real paths are `*.yours.md` (git-ignored).
+  - `tools/public_check.sh` scans tracked files and all history against `dev/.private-patterns` (git-ignored). Run it before any push.
+  - `tools/set_owner.sh USER` fills in the GitHub owner.
+- 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
 Run these from the repo root on Windows:

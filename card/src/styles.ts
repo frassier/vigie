@@ -46,7 +46,11 @@ export const tokens = css`
     --vg-scrim: rgba(0, 0, 0, 0.45);
   }
   /* Light HA themes: badges keep their hue as a 15% tint with a darker icon (contrast >= 3:1). */
+  :host(.theme-ha:not(.light)) {
+    --vg-danger: #ff8a80; /* HA's red is under 4.5:1 on dark chips (axe, P13) */
+  }
   :host(.theme-ha.light) {
+    --vg-danger: #b3261e; /* HA's default red is under 4.5:1 on light chips (axe, P13) */
     --vg-person: #1f6fbf; --vg-person-bg: rgba(90, 169, 245, 0.18);
     --vg-car: #0f7a70; --vg-car-bg: rgba(79, 209, 197, 0.2);
     --vg-cat: #8a6d00; --vg-cat-bg: rgba(245, 197, 24, 0.22);
@@ -84,7 +88,7 @@ export const styles = css`
   }
 
   /* ---------------------------------------------------------------- header */
-  header { padding: 18px var(--vg-gutter) 0; flex: none; }
+  .header { padding: 18px var(--vg-gutter) 0; flex: none; }
   .titlebar { display: flex; align-items: center; gap: 4px; min-height: 48px; }
   h1 {
     font-size: 32px; line-height: 38px; font-weight: 700; margin: 0; flex: 1;

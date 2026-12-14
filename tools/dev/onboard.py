@@ -21,7 +21,7 @@ import aiohttp
 HA = os.environ.get("HA_URL", "http://ha:8123").rstrip("/")
 CLIENT_ID = f"{HA}/"
 REDIRECT = f"{HA}/?auth_callback=1"
-ENV_FILE = Path(__file__).resolve().parents[2] / "dev" / ".env.test"
+ENV_FILE = Path(os.environ.get("VIGIE_ENV_FILE") or Path(__file__).resolve().parents[2] / "dev" / ".env.test")
 
 
 def read_env() -> dict[str, str]:

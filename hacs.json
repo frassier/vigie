@@ -1,7 +1,5 @@
 {
   "name": "Vigie",
   "homeassistant": "2026.12.0",
-  "render_readme": true,
-  "zip_release": true,
-  "filename": "vigie.zip"
+  "render_readme": true
 }

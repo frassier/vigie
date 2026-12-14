@@ -3,7 +3,7 @@
 Tick each box when its "Done when" line is proven: test green, screenshot reviewed, numbers logged. Each step ends with a commit. Every 2–3 steps there is a **self-audit** (marked 🔎) against SPEC.md and this file. Stops: ⏸ marks a planned stop for the user.
 
 ## Phase 0–3: preparation
-- [x] **0. Name and folder.** Done when: name chosen (Vigie) and `the project folder` created.
+- [x] **0. Name and folder.** Done when: name chosen (Vigie) and the project folder created.
 - [x] **1. Research.** Done when: `docs/research/ha-platform.md` and `docs/research/video-playback.md` are written with sources.
 - [x] **2. Interview.** Done when: INTERVIEW.md is answered (2026-12-14: all defaults).
 - [x] **3. Spec.** Done when: SPEC.md, CLAUDE.md and ROADMAP.md are written.
