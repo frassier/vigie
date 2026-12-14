@@ -25,6 +25,31 @@ import {
 } from "./types";
 
 const VERSION = "0.1.0";
+
+const EDITOR = {
+  fr: {
+    title: "Titre", theme: "Thème", theme_netatmo: "Netatmo (sombre)", theme_ha: "Thème de Home Assistant",
+    layout: "Disposition", auto: "Automatique", layout_phone: "Une colonne", layout_split: "Deux volets",
+    layout_help: "Automatique : deux volets à partir de 720 px de large.",
+    locations: "Emplacements proposés", locations_help: "Vide : tous les emplacements configurés.",
+    types: "Types proposés", types_help: "Vide : tous les types.",
+    default_filters: "Filtres au premier affichage",
+    height: "Hauteur", height_help: "Vide : toute la hauteur en vue Panneau, sinon 80vh. Ex. 800px.",
+    page_size: "Événements par page", show_motion: "Afficher « Mouvement »",
+    sync_url: "Garder les filtres dans l'adresse", language: "Langue", debug: "Mode débogage",
+  },
+  en: {
+    title: "Title", theme: "Theme", theme_netatmo: "Netatmo (dark)", theme_ha: "Home Assistant theme",
+    layout: "Layout", auto: "Automatic", layout_phone: "One column", layout_split: "Two panes",
+    layout_help: "Automatic: two panes from 720 px wide.",
+    locations: "Offered locations", locations_help: "Empty: every configured location.",
+    types: "Offered types", types_help: "Empty: every type.",
+    default_filters: "Filters on first display",
+    height: "Height", height_help: "Empty: full height in a Panel view, else 80vh. E.g. 800px.",
+    page_size: "Events per page", show_motion: "Show “Motion”",
+    sync_url: "Keep filters in the address", language: "Language", debug: "Debug mode",
+  },
+};
 const SPLIT_MIN = 720;
 const SKELETON_DELAY = 150;
 const THUMB_W = 320;
@@ -90,23 +115,46 @@ export class VigieCard extends LitElement {
     return {};
   }
 
+  /** Visual editor (HA renders it with ha-form). Labels follow HA's language. */
   static getConfigForm() {
+    const lang = pickLang(undefined, document.documentElement.lang || navigator.language);
+    const t = translator(lang);
+    const L = EDITOR[lang];
     return {
       schema: [
         { name: "title", selector: { text: {} } },
-        { name: "theme", selector: { select: { mode: "dropdown", options: [
-          { value: "netatmo", label: "Netatmo (sombre)" }, { value: "ha", label: "Thème Home Assistant" }] } } },
-        { name: "layout", selector: { select: { mode: "dropdown", options: [
-          { value: "auto", label: "Auto" }, { value: "phone", label: "Téléphone" }, { value: "split", label: "Deux volets" }] } } },
-        { name: "types", selector: { select: { multiple: true, options: TYPE_KEYS.map((k) => ({ value: k, label: k })) } } },
-        { name: "height", selector: { text: {} } },
-        { name: "page_size", selector: { number: { min: 10, max: 200, mode: "box" } } },
-        { name: "sync_url", selector: { boolean: {} } },
-        { name: "show_motion", selector: { boolean: {} } },
-        { name: "language", selector: { select: { mode: "dropdown", options: [
-          { value: "auto", label: "Auto" }, { value: "fr", label: "Français" }, { value: "en", label: "English" }] } } },
-        { name: "debug", selector: { boolean: {} } },
+        { type: "grid", name: "", schema: [
+          { name: "theme", selector: { select: { mode: "dropdown", options: [
+            { value: "netatmo", label: L.theme_netatmo }, { value: "ha", label: L.theme_ha }] } } },
+          { name: "layout", selector: { select: { mode: "dropdown", options: [
+            { value: "auto", label: L.auto }, { value: "phone", label: L.layout_phone }, { value: "split", label: L.layout_split }] } } },
+        ] },
+        { name: "locations", selector: { select: { multiple: true, custom_value: true, options:
+          ["cour", "abri", "terrasse", "sonnette"].map((k) => ({ value: k, label: k })) } } },
+        { name: "types", selector: { select: { multiple: true, options:
+          TYPE_KEYS.map((k) => ({ value: k, label: t(`type.${k}`) })) } } },
+        { type: "expandable", name: "default_filters", title: L.default_filters, schema: [
+          { name: "locations", selector: { select: { multiple: true, custom_value: true, options:
+            ["cour", "abri", "terrasse", "sonnette"].map((k) => ({ value: k, label: k })) } } },
+          { name: "types", selector: { select: { multiple: true, options:
+            TYPE_KEYS.map((k) => ({ value: k, label: t(`type.${k}`) })) } } },
+        ] },
+        { type: "grid", name: "", schema: [
+          { name: "height", selector: { text: {} } },
+          { name: "page_size", selector: { number: { min: 10, max: 200, mode: "box" } } },
+        ] },
+        { type: "grid", name: "", schema: [
+          { name: "show_motion", selector: { boolean: {} } },
+          { name: "sync_url", selector: { boolean: {} } },
+        ] },
+        { type: "grid", name: "", schema: [
+          { name: "language", selector: { select: { mode: "dropdown", options: [
+            { value: "auto", label: L.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }] } } },
+          { name: "debug", selector: { boolean: {} } },
+        ] },
       ],
+      computeLabel: (s: { name: string }) => (L as Record<string, string>)[s.name] ?? s.name,
+      computeHelper: (s: { name: string }) => (L as Record<string, string>)[`${s.name}_help`],
     };
   }
 
@@ -844,8 +892,9 @@ export class VigieCard extends LitElement {
   private renderChips() {
     if (!this.sc) return html`<div class="chips"></div>`;
     const t = this.t;
-    const locs = this.sc.locations.filter((l) => !this.config.locations || this.config.locations.includes(l.key));
-    let types = (this.config.types ?? TYPE_KEYS) as TypeKey[];
+    // an empty list from the editor means "all", like a missing key
+    const locs = this.sc.locations.filter((l) => !this.config.locations?.length || this.config.locations.includes(l.key));
+    let types = (this.config.types?.length ? this.config.types : TYPE_KEYS) as TypeKey[];
     if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
     return html`<div class="chips" role="toolbar" aria-label=${t("filters.label")}>
       ${locs.map((l) => html`<button class="chip loc" aria-pressed=${this.filters.locations.includes(l.key)}

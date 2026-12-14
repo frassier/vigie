@@ -1,0 +1,90 @@
+# Vigie
+
+A fast, Netatmo-style timeline for camera clips in Home Assistant: one custom integration and its Lovelace card, installed together.
+
+- **A timeline.** Events are grouped by day. Each has a badge per detection (person, vehicle, animal, package, visitor, motion), its still images, and a player that opens in place.
+- **Fast.** The integration indexes your recordings folder in the background, then serves small pages of events. Your browser never lists the folder and never decodes video for thumbnails.
+- **Private.** Every image and video goes through Home Assistant's login, with short-lived signed links. Nothing is published under `/local`.
+- **Safe.** Deleting moves an event to a trash folder you can restore from. Vigie never writes into your recordings folder otherwise.
+
+Built for clips named like `Garage_00_20261213230410_cour_person_car.mp4` (camera, channel, start time, location, detections), such as Reolink cameras uploading over FTP, then sorted by a script.
+
+## Requirements
+- Home Assistant 2026.12 or later, any install type (Docker without Supervisor works).
+- The recordings in one flat folder that Home Assistant can read, e.g. `/media/reolink/sorted`.
+- Write access, for Home Assistant's user, to a trash folder and a cache folder outside the recordings folder.
+
+## Install
+See [INSTALL.md](INSTALL.md) for the exact steps. In short:
+1. Add this repository as a custom repository in HACS / the Marketplace (type *Integration*), install **Vigie**, and restart.
+2. Go to **Settings → Devices & services → Add integration → Vigie**. Check the folders, cameras and location names.
+3. Add the card to a dashboard: `type: custom:vigie-card`. A **Panel** view gives it the whole screen.
+
+The card ships with the integration: there's no separate dashboard resource to add.
+
+## Card configuration
+Everything is available in the visual editor. In YAML:
+
+```yaml
+type: custom:vigie-card
+title: Fil d'actualité          # default: "Fil d'actualité" / "Activity"
+theme: netatmo                  # netatmo (dark, default) | ha (follows your Home Assistant theme)
+layout: auto                    # auto (two panes from 720 px wide) | phone | split
+locations: [cour, sonnette]     # location chips offered; empty = all
+types: [person, car, cat, package, visitor, motion]   # type chips offered; empty = all
+default_filters:                # filters on first display (before you change them)
+  locations: []
+  types: [person]
+show_motion: true               # offer the "Motion" chip
+height: 800px                   # default: full height in a Panel view, else 80vh
+page_size: 40                   # events per page, 10-200
+sync_url: true                  # keep filters in the address (#vigie=…), shareable and bookmarkable
+language: auto                  # auto | fr | en
+debug: false                    # debug overlay (also: tap the title 5 times)
+```
+
+## Using it
+- **Tap an event** (phone) to play its clip. On a wide screen it opens in the right-hand pane.
+- **⋮ menu:** *Download video*, *Delete event*. Deleting moves the files to the trash and offers an Undo. Admins only.
+- **Chips filter** by location and detection. Right-click or long-press a chip to keep only that one.
+- **Calendar** (title bar): days show a dot sized by their number of events. Pick a day to start the feed there.
+- **Trash** (title bar, admins): restore or delete for good. It's emptied automatically after 30 days (configurable).
+- **Keyboard:** ↑/↓ or j/k move, Enter opens, Space plays/pauses, m mutes, f goes fullscreen, ←/→ seek 5 s, Home/End, t today, c calendar, Delete, d download, Esc closes.
+
+## Integration options
+**Settings → Devices & services → Vigie → Configure**:
+
+| Option | Default |
+|---|---|
+| Folders | Recordings, trash, cache |
+| Camera → location map | |
+| Location names | |
+| Trash retention (0 = never) | 30 days |
+| Media link validity | 60 min |
+| Cache size limit | 20 GB |
+| Background thumbnails and streamable copies | On |
+| Full folder check interval | 10 min |
+| Assumed clip length when unknown | 60 s |
+| New-file detection | File events, or polling for network shares |
+
+Entities:
+- **`sensor.vigie_index`** shows the number of indexed files. Its attributes give the progress, the last scan, and the trash and cache figures.
+- **`button.vigie_rescan`** starts a full check.
+
+## How it works
+- **Index.** An SQLite index in `/config/vigie/` holds one row per file and groups each clip with its stills (same camera, within the clip's time window).
+- **Updates.** New files are picked up from file-system events within about a second. A periodic check catches anything missed.
+- **Media.** Videos are served with HTTP range requests, so seeking works. Clips iPhones can't play directly (HEVC tagged `hev1`, or with the index at the end) get a lossless, streamable copy in the cache. Originals are never modified.
+- **Thumbnails** are small JPEGs made from the stills, or a frame of the clip. They live in the cache folder.
+
+## Privacy and safety
+- No cloud, no external requests. Media is only reachable through Home Assistant's authentication.
+- Signed links are tied to your session and expire, by default after an hour.
+- Recordings are only ever moved by an explicit, confirmed delete (to the trash) or restore. The trash purge only deletes files Vigie itself put there.
+- Diagnostics redact camera names and never include links or tokens.
+
+## Development
+Everything runs in Docker (see `dev/compose.yaml`): a test Home Assistant and a toolbox container with Python, Node, ffmpeg and Playwright. Test media is generated by `tools/gen_testdata.py`; no real recordings are needed. See `CLAUDE.md` for the commands, `SPEC.md` for the design, and `docs/perf/PERF.md` for the measurements.
+
+## License
+MIT

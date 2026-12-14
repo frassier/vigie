@@ -139,7 +139,11 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - P10: every backend error key has fr and en text (unit test), and e2e checks that no raw text, "undefined" or object dumps appear.
   - Fixed: the missing-integration title was truncated, and the day bar wrapped.
   Done when: P9 screenshots exist for every state at both sizes and P10 passes.
-- [ ] **2.10 Editor + YAML docs.** `getConfigForm` covering every option; README section.
+- [x] **2.10 Editor + YAML docs.**
+  - `getConfigForm` has FR/EN labels and helpers, grids and an expandable default-filters section.
+  - e2e drives HA's real card editor dialog: one change of every option reaches the preview card, with no console errors.
+  - YAML reference is in README.
+  - Fixed: empty lists from the editor hid every chip; empty now means "all". `getConfigForm` covering every option; README section.
   Done when: changing each option in the visual editor updates the card (e2e), and the YAML reference is documented.
 - [ ] **2.11 Debug overlay.**
   Done when: the overlay opens via YAML and via 5 taps, shows the timings, calls, errors and video events, and "Copier le rapport" output contains no file names, URLs or tokens (test).
