@@ -2,16 +2,200 @@
 
 from __future__ import annotations
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.typing import ConfigType
+import logging
+import os
+import time
+from dataclasses import dataclass, field
+from datetime import timedelta, tzinfo
 
-DOMAIN = "vigie"
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_CACHE_DIR,
+    CONF_CAMERAS,
+    CONF_LOCATIONS,
+    CONF_MEDIA_DIR,
+    CONF_TRASH_DIR,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+    OPT_BACKGROUND_JOBS,
+    OPT_CACHE_CAP_GB,
+    OPT_DEFAULT_CLIP_S,
+    OPT_LINK_TTL_MIN,
+    OPT_RECONCILE_MIN,
+    OPT_RETENTION_DAYS,
+    OPT_WATCH_MODE,
+    SIGNAL_CHANGES,
+    SIGNAL_PROGRESS,
+)
+from .db import Changes
+from .indexer import Indexer, Progress
+from .store import Store
+
+_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
+PROGRESS_THROTTLE = 1.0
+
+
+@dataclass(frozen=True)
+class Settings:
+    media_dir: str
+    trash_dir: str
+    cache_dir: str
+    cameras: dict[str, str]
+    locations: dict[str, str]
+    retention_days: int
+    link_ttl_min: int
+    cache_cap_gb: int
+    background_jobs: bool
+    reconcile_min: int
+    default_clip_s: int
+    watch_mode: str
+
+    @classmethod
+    def from_entry(cls, entry: ConfigEntry) -> Settings:
+        o = {**DEFAULT_OPTIONS, **entry.options}
+        d = entry.data
+        return cls(
+            media_dir=d[CONF_MEDIA_DIR],
+            trash_dir=d[CONF_TRASH_DIR],
+            cache_dir=d[CONF_CACHE_DIR],
+            cameras=dict(d[CONF_CAMERAS]),
+            locations=dict(d[CONF_LOCATIONS]),
+            retention_days=int(o[OPT_RETENTION_DAYS]),
+            link_ttl_min=int(o[OPT_LINK_TTL_MIN]),
+            cache_cap_gb=int(o[OPT_CACHE_CAP_GB]),
+            background_jobs=bool(o[OPT_BACKGROUND_JOBS]),
+            reconcile_min=int(o[OPT_RECONCILE_MIN]),
+            default_clip_s=int(o[OPT_DEFAULT_CLIP_S]),
+            watch_mode=str(o[OPT_WATCH_MODE]),
+        )
+
+
+@dataclass
+class VigieRuntime:
+    settings: Settings
+    tz: tzinfo
+    store: Store
+    indexer: Indexer
+    watch_mode: str = "none"
+    errors: list[dict] = field(default_factory=list)  # last 20, for diagnostics
+
+    @property
+    def stats(self) -> dict:
+        return self.indexer.progress.stats
+
+    def record_error(self, where: str, message: str) -> None:
+        self.errors.append({"at": time.time(), "where": where, "message": message})
+        del self.errors[:-20]
+
+
+type VigieConfigEntry = ConfigEntry[VigieRuntime]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration. SPIKE 1 wiring only (ROADMAP 0.3)."""
-    if DOMAIN in config:
-        from .spike import async_setup_spike  # noqa: PLC0415
+    """Domain-level setup: views and websocket commands are registered once."""
+    if DOMAIN in config:  # SPIKE 1 wiring, removed in ROADMAP 1.5
+        from .spike import async_setup_spike
 
         async_setup_spike(hass)
     return True
+
+
+def _prepare_dirs(media_dir: str, db_dir: str) -> None:
+    if not os.path.isdir(media_dir):
+        raise FileNotFoundError(media_dir)
+    os.makedirs(db_dir, exist_ok=True)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bool:
+    settings = Settings.from_entry(entry)
+    db_dir = hass.config.path(DOMAIN)
+    try:
+        await hass.async_add_executor_job(_prepare_dirs, settings.media_dir, db_dir)
+    except FileNotFoundError as err:
+        raise ConfigEntryNotReady(f"media folder not found: {settings.media_dir}") from err
+
+    tz = dt_util.get_time_zone(hass.config.time_zone) or dt_util.UTC
+    store = Store(os.path.join(db_dir, "index.db"), settings.default_clip_s)
+    await store.async_open()
+
+    changes_signal = SIGNAL_CHANGES.format(entry.entry_id)
+    progress_signal = SIGNAL_PROGRESS.format(entry.entry_id)
+    throttle: dict[str, object] = {"handle": None}
+
+    @callback
+    def on_changes(ch: Changes) -> None:
+        async_dispatcher_send(hass, changes_signal, ch)
+
+    @callback
+    def _send_progress(_now=None) -> None:
+        throttle["handle"] = None
+        async_dispatcher_send(hass, progress_signal, indexer.progress)
+
+    @callback
+    def on_progress(p: Progress) -> None:
+        if p.phase in ("ready", "error"):  # state changes go out immediately
+            if throttle["handle"]:
+                throttle["handle"]()  # cancel
+            _send_progress()
+        elif throttle["handle"] is None:
+            throttle["handle"] = async_call_later(hass, PROGRESS_THROTTLE, _send_progress)
+
+    indexer = Indexer(
+        hass, store, settings.media_dir, tz, settings.cameras, on_changes, on_progress
+    )
+    runtime = VigieRuntime(settings=settings, tz=tz, store=store, indexer=indexer)
+    entry.runtime_data = runtime
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    runtime.watch_mode = await hass.async_add_executor_job(
+        indexer.start_watcher, settings.watch_mode == "polling"
+    )
+
+    async def _initial() -> None:
+        await indexer.async_full_scan(initial=True)
+        await indexer.async_probe_pass()
+
+    entry.async_create_background_task(hass, _initial(), "vigie initial scan")
+
+    async def _reconcile(_now) -> None:
+        await indexer.async_full_scan()
+        await indexer.async_probe_pass()
+
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass, _reconcile, timedelta(minutes=settings.reconcile_min), cancel_on_shutdown=True
+        )
+    )
+
+    @callback
+    def _cancel_throttle() -> None:
+        if throttle["handle"]:
+            throttle["handle"]()
+
+    entry.async_on_unload(_cancel_throttle)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bool:
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if ok:
+        rt = entry.runtime_data
+        await rt.indexer.async_stop()
+        await rt.store.async_close()
+    return ok
+
+
+async def async_rescan(hass: HomeAssistant, entry: VigieConfigEntry) -> None:
+    rt = entry.runtime_data
+    await rt.indexer.async_full_scan()
+    await rt.indexer.async_probe_pass()

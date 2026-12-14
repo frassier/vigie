@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "/work")
-from custom_components.vigie.mp4probe import probe_mp4  # noqa: E402
+from custom_components.vigie.mp4probe import probe_mp4
 
 pool = Path(sys.argv[1] if len(sys.argv) > 1 else "/media/.vigie-testpool")
 bad = 0

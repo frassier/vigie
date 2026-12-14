@@ -14,7 +14,6 @@ from pathlib import Path
 
 import voluptuous as vol
 from aiohttp import web
-
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
@@ -55,9 +54,24 @@ class SpikeRemuxView(HomeAssistantView):
             await hass.async_add_executor_job(lambda: CACHE.mkdir(parents=True, exist_ok=True))
             tmp = out.with_suffix(".tmp.mp4")
             proc = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-                "-map", "0", "-c", "copy", "-movflags", "+faststart", "-tag:v", "hvc1", str(tmp),
-                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-i",
+                str(src),
+                "-map",
+                "0",
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+                "-tag:v",
+                "hvc1",
+                str(tmp),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
             )
             _, err = await proc.communicate()
             if proc.returncode != 0:
@@ -67,11 +81,16 @@ class SpikeRemuxView(HomeAssistantView):
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "vigie/spike_sign", vol.Required("path"): str,
-     vol.Optional("expires", default=3600): int}
+    {
+        vol.Required("type"): "vigie/spike_sign",
+        vol.Required("path"): str,
+        vol.Optional("expires", default=3600): int,
+    }
 )
 @callback
-def ws_spike_sign(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+def ws_spike_sign(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
     if not msg["path"].startswith("/api/vigie/spike/"):
         connection.send_error(msg["id"], "invalid_format", "path not allowed")
         return

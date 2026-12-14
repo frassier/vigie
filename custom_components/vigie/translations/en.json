@@ -1,0 +1,88 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vigie: folders",
+        "description": "Where your camera recordings are, and where Vigie may write. Vigie never writes into the recordings folder: deleted events go to the trash folder, generated thumbnails to the cache folder.",
+        "data": {
+          "media_dir": "Recordings folder",
+          "trash_dir": "Trash folder",
+          "cache_dir": "Cache folder (thumbnails, posters)"
+        },
+        "data_description": {
+          "media_dir": "The flat folder your pipeline fills, e.g. /media/reolink/sorted.",
+          "trash_dir": "Deleted events are moved here and can be restored. Must be outside the recordings folder.",
+          "cache_dir": "A hidden folder is best (its name starts with a dot) so it doesn't show in the media browser."
+        }
+      },
+      "cameras": {
+        "title": "Vigie: cameras",
+        "description": "One line per camera: `Camera name = location`. The camera name is the start of the file name. Cameras found in your folder: {found}.",
+        "data": { "cameras": "Cameras" }
+      },
+      "locations": {
+        "title": "Vigie: locations",
+        "description": "One line per location: `key = display name`. The display name appears in the timeline (\"15:09 • Cour\").",
+        "data": { "locations": "Locations" }
+      }
+    },
+    "error": {
+      "folder_missing": "This folder doesn't exist inside Home Assistant. Check the path and your Docker volume mounts.",
+      "folder_unreadable": "Home Assistant can't read this folder. Check its permissions for the container's user.",
+      "folder_not_allowed": "This folder isn't allowed. Add it to `allowlist_external_dirs` (or `media_dirs`) in configuration.yaml, then restart.",
+      "folder_not_absolute": "Use an absolute path, starting with /.",
+      "folder_inside_media": "This folder must be outside the recordings folder: Vigie never writes there.",
+      "parent_missing": "The parent of this folder doesn't exist.",
+      "bad_mapping": "Each line must look like `name = value`.",
+      "empty_mapping": "Add at least one camera.",
+      "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri)."
+    },
+    "abort": {
+      "single_instance_allowed": "Vigie is already set up. Use Configure to change it."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vigie options",
+        "data": {
+          "media_dir": "Recordings folder",
+          "trash_dir": "Trash folder",
+          "cache_dir": "Cache folder",
+          "cameras": "Cameras (Camera name = location)",
+          "locations": "Locations (key = display name)",
+          "retention_days": "Days before the trash is emptied (0 = never)",
+          "link_ttl_min": "Media link validity",
+          "cache_cap_gb": "Cache size limit",
+          "background_jobs": "Prepare thumbnails and streamable copies in the background",
+          "reconcile_min": "Full folder check every",
+          "default_clip_s": "Assumed clip length when unknown",
+          "watch_mode": "How to detect new files"
+        }
+      }
+    },
+    "error": {
+      "folder_missing": "This folder doesn't exist inside Home Assistant. Check the path and your Docker volume mounts.",
+      "folder_unreadable": "Home Assistant can't read this folder. Check its permissions for the container's user.",
+      "folder_not_allowed": "This folder isn't allowed. Add it to `allowlist_external_dirs` (or `media_dirs`) in configuration.yaml, then restart.",
+      "folder_not_absolute": "Use an absolute path, starting with /.",
+      "folder_inside_media": "This folder must be outside the recordings folder: Vigie never writes there.",
+      "parent_missing": "The parent of this folder doesn't exist.",
+      "bad_mapping": "Each line must look like `name = value`.",
+      "empty_mapping": "Add at least one camera.",
+      "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri)."
+    }
+  },
+  "selector": {
+    "watch_mode": {
+      "options": {
+        "inotify": "File events (fast, local disks)",
+        "polling": "Polling (network shares)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": { "index": { "name": "Index" } },
+    "button": { "rescan": { "name": "Rescan" } }
+  }
+}

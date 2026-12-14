@@ -105,7 +105,9 @@ class VigieDB:
         """name -> (size, mtime_ns) for active files."""
         return {
             r[0]: (r[1], r[2])
-            for r in self.conn.execute("SELECT name, size, mtime_ns FROM files WHERE state='active'")
+            for r in self.conn.execute(
+                "SELECT name, size, mtime_ns FROM files WHERE state='active'"
+            )
         }
 
     def known_files_chunk(self, after_id: int, limit: int) -> list[tuple[int, str, int, int]]:
@@ -141,7 +143,9 @@ class VigieDB:
         c.execute("BEGIN")
         try:
             for p, size, mtime_ns in items:
-                row = c.execute("SELECT id, state, event_id FROM files WHERE name=?", (p.name,)).fetchone()
+                row = c.execute(
+                    "SELECT id, state, event_id FROM files WHERE name=?", (p.name,)
+                ).fetchone()
                 if row and row["state"] == "active":
                     c.execute(
                         "UPDATE files SET size=?, mtime_ns=?, probed=0 WHERE id=?",
@@ -154,8 +158,19 @@ class VigieDB:
                 cur = c.execute(
                     "INSERT INTO files(name, kind, camera, location, ts, day, types, extra_tags,"
                     " size, mtime_ns, flags) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                    (p.name, p.kind, p.camera, p.location, p.ts, p.day, p.types,
-                     json.dumps(p.extra_tags) if p.extra_tags else None, size, mtime_ns, p.flags),
+                    (
+                        p.name,
+                        p.kind,
+                        p.camera,
+                        p.location,
+                        p.ts,
+                        p.day,
+                        p.types,
+                        json.dumps(p.extra_tags) if p.extra_tags else None,
+                        size,
+                        mtime_ns,
+                        p.flags,
+                    ),
                 )
                 fid = cur.lastrowid
                 if p.kind == "clip":
@@ -179,7 +194,9 @@ class VigieDB:
                 ).fetchone()
                 if row:
                     self._detach_file(row["id"], ch)
-                    c.execute("UPDATE files SET state='gone', event_id=NULL WHERE id=?", (row["id"],))
+                    c.execute(
+                        "UPDATE files SET state='gone', event_id=NULL WHERE id=?", (row["id"],)
+                    )
             c.execute("COMMIT")
         except BaseException:
             c.execute("ROLLBACK")
@@ -218,12 +235,20 @@ class VigieDB:
                 c.execute(
                     "UPDATE files SET probed=1, duration=?, width=?, height=?, codec=?, codec_tag=?,"
                     " moov_first=? WHERE id=?",
-                    (info["duration"], info["width"], info["height"], info["codec"],
-                     info["codec_tag"], int(info["moov_first"]), fid),
+                    (
+                        info["duration"],
+                        info["width"],
+                        info["height"],
+                        info["codec"],
+                        info["codec_tag"],
+                        int(info["moov_first"]),
+                        fid,
+                    ),
                 )
                 ev = c.execute(
                     "SELECT e.id, e.end_ts, e.ts, e.camera FROM events e JOIN files f ON f.event_id=e.id"
-                    " WHERE f.id=? AND e.clip_id=f.id", (fid,),
+                    " WHERE f.id=? AND e.clip_id=f.id",
+                    (fid,),
                 ).fetchone()
                 if ev and info["duration"]:
                     new_end = ev["ts"] + max(1, round(info["duration"]))
@@ -233,8 +258,11 @@ class VigieDB:
                         near = c.execute(
                             "SELECT 1 FROM files WHERE camera=? AND kind='still' AND state='active'"
                             " AND ts BETWEEN ? AND ? LIMIT 1",
-                            (ev["camera"], ev["ts"] - MATCH_MARGIN,
-                             max(new_end, ev["end_ts"]) + MATCH_MARGIN),
+                            (
+                                ev["camera"],
+                                ev["ts"] - MATCH_MARGIN,
+                                max(new_end, ev["end_ts"]) + MATCH_MARGIN,
+                            ),
                         ).fetchone()
                         if near:
                             self._rebalance_clip_window(ev["id"], fid, ch)
@@ -270,7 +298,16 @@ class VigieDB:
         cur = self.conn.execute(
             "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
             " VALUES(?,?,?,?,?,?,?,?)",
-            (event_key(f["name"]), fid, f["camera"], f["location"], f["ts"], end, f["day"], f["types"]),
+            (
+                event_key(f["name"]),
+                fid,
+                f["camera"],
+                f["location"],
+                f["ts"],
+                end,
+                f["day"],
+                f["types"],
+            ),
         )
         eid = cur.lastrowid
         self.conn.execute("UPDATE files SET event_id=? WHERE id=?", (eid, fid))
@@ -320,8 +357,16 @@ class VigieDB:
                 cur = self.conn.execute(
                     "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
                     " VALUES(?,?,?,?,?,?,?,?)",
-                    (event_key(f["name"]), None, f["camera"], f["location"], f["ts"],
-                     f["ts"] + self.default_window, f["day"], f["types"]),
+                    (
+                        event_key(f["name"]),
+                        None,
+                        f["camera"],
+                        f["location"],
+                        f["ts"],
+                        f["ts"] + self.default_window,
+                        f["day"],
+                        f["types"],
+                    ),
                 )
                 target = cur.lastrowid
                 ch.added.add(target)

@@ -42,9 +42,9 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   Carried into M1: the spike code (`spike.py`) is replaced in 1.5. Indexer unit tests (non-bench) and the polling mode are covered in 1.3. Parser, MP4 reader and DB matching already exist with tests.
 
 ## M1: backend MVP
-- [ ] **1.1 Parser + MP4 reader.** `names.py`, `mp4probe.py`, table-driven tests.
+- [x] **1.1 Parser + MP4 reader.** (98 pool clips match ffprobe, ≤ 477 B read; garbage → ProbeError; 25 manifest cases.) `names.py`, `mp4probe.py`, table-driven tests.
   Done when: every manifest case parses as expected; the MP4 reader returns duration, codec, tag and moov position for every pool file (checked against ffprobe), reads under 64 KB per file, and never raises on a corrupt or zero-byte file.
-- [ ] **1.2 Index + events + still matching.** `db.py` schema v1 + migrations, `indexer.py`.
+- [x] **1.2 Index + events + still matching.** (Config entry + runtime data, DB in /config/vigie, background initial scan, sensor.vigie_index phases, button.vigie_rescan; config flow and options built early because the entry needs them.) `db.py` schema v1 + migrations, `indexer.py`.
   Done when: the tests cover both arrival orders, duplicate timestamps, still-only events, merge-on-clip-arrival, external deletion → `gone`/`removed`, and the progress sensor phases.
 - [ ] **1.3 Watcher + reconcile + polling option + `button.vigie_rescan`.**
   Done when: the tests prove stable-file detection (growing file not indexed early), self-move suppression, a 10-min reconcile catching missed files, and polling mode giving the same results.

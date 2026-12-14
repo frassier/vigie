@@ -1,6 +1,6 @@
 """File name parser (SPEC §3.1). Pure: no I/O, no Home Assistant imports.
 
-    <Camera name>_<NN>_<YYYYMMDDHHMMSS>[_<location>][_<type>...].(mp4|jpg|jpeg)
+<Camera name>_<NN>_<YYYYMMDDHHMMSS>[_<location>][_<type>...].(mp4|jpg|jpeg)
 """
 
 from __future__ import annotations
@@ -145,5 +145,14 @@ def parse_name(
         flags |= FLAG_ODD_DATE
     day = datetime.fromtimestamp(ts, tz).strftime("%Y-%m-%d")
     kind = "clip" if m["ext"].lower() == "mp4" else "still"
-    return Parsed(name=name, kind=kind, camera=camera, location=location, ts=ts, day=day,
-                  types=mask, flags=flags, extra_tags=extra)
+    return Parsed(
+        name=name,
+        kind=kind,
+        camera=camera,
+        location=location,
+        ts=ts,
+        day=day,
+        types=mask,
+        flags=flags,
+        extra_tags=extra,
+    )

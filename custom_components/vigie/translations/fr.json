@@ -1,0 +1,88 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vigie : dossiers",
+        "description": "Où se trouvent vos enregistrements, et où Vigie peut écrire. Vigie n'écrit jamais dans le dossier des enregistrements : les événements supprimés vont dans la corbeille, les miniatures dans le cache.",
+        "data": {
+          "media_dir": "Dossier des enregistrements",
+          "trash_dir": "Dossier corbeille",
+          "cache_dir": "Dossier cache (miniatures, aperçus)"
+        },
+        "data_description": {
+          "media_dir": "Le dossier plat rempli par votre chaîne de tri, par ex. /media/reolink/sorted.",
+          "trash_dir": "Les événements supprimés y sont déplacés et peuvent être restaurés. Doit être hors du dossier des enregistrements.",
+          "cache_dir": "Un dossier caché est préférable (nom commençant par un point) pour ne pas apparaître dans le navigateur multimédia."
+        }
+      },
+      "cameras": {
+        "title": "Vigie : caméras",
+        "description": "Une ligne par caméra : `Nom de la caméra = emplacement`. Le nom de la caméra est le début du nom de fichier. Caméras trouvées dans votre dossier : {found}.",
+        "data": { "cameras": "Caméras" }
+      },
+      "locations": {
+        "title": "Vigie : emplacements",
+        "description": "Une ligne par emplacement : `clé = nom affiché`. Le nom affiché apparaît dans le fil (« 15:09 • Cour »).",
+        "data": { "locations": "Emplacements" }
+      }
+    },
+    "error": {
+      "folder_missing": "Ce dossier n'existe pas dans Home Assistant. Vérifiez le chemin et les volumes Docker.",
+      "folder_unreadable": "Home Assistant ne peut pas lire ce dossier. Vérifiez ses droits pour l'utilisateur du conteneur.",
+      "folder_not_allowed": "Ce dossier n'est pas autorisé. Ajoutez-le à `allowlist_external_dirs` (ou `media_dirs`) dans configuration.yaml, puis redémarrez.",
+      "folder_not_absolute": "Utilisez un chemin absolu, commençant par /.",
+      "folder_inside_media": "Ce dossier doit être hors du dossier des enregistrements : Vigie n'y écrit jamais.",
+      "parent_missing": "Le dossier parent n'existe pas.",
+      "bad_mapping": "Chaque ligne doit être de la forme `nom = valeur`.",
+      "empty_mapping": "Ajoutez au moins une caméra.",
+      "bad_location_key": "Les clés d'emplacement n'utilisent que des minuscules, chiffres et _ (par ex. cour, abri)."
+    },
+    "abort": {
+      "single_instance_allowed": "Vigie est déjà configuré. Utilisez Configurer pour le modifier."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de Vigie",
+        "data": {
+          "media_dir": "Dossier des enregistrements",
+          "trash_dir": "Dossier corbeille",
+          "cache_dir": "Dossier cache",
+          "cameras": "Caméras (Nom de la caméra = emplacement)",
+          "locations": "Emplacements (clé = nom affiché)",
+          "retention_days": "Jours avant de vider la corbeille (0 = jamais)",
+          "link_ttl_min": "Validité des liens média",
+          "cache_cap_gb": "Taille maximale du cache",
+          "background_jobs": "Préparer les miniatures et copies lisibles en arrière-plan",
+          "reconcile_min": "Vérification complète du dossier toutes les",
+          "default_clip_s": "Durée supposée d'une vidéo inconnue",
+          "watch_mode": "Détection des nouveaux fichiers"
+        }
+      }
+    },
+    "error": {
+      "folder_missing": "Ce dossier n'existe pas dans Home Assistant. Vérifiez le chemin et les volumes Docker.",
+      "folder_unreadable": "Home Assistant ne peut pas lire ce dossier. Vérifiez ses droits pour l'utilisateur du conteneur.",
+      "folder_not_allowed": "Ce dossier n'est pas autorisé. Ajoutez-le à `allowlist_external_dirs` (ou `media_dirs`) dans configuration.yaml, puis redémarrez.",
+      "folder_not_absolute": "Utilisez un chemin absolu, commençant par /.",
+      "folder_inside_media": "Ce dossier doit être hors du dossier des enregistrements : Vigie n'y écrit jamais.",
+      "parent_missing": "Le dossier parent n'existe pas.",
+      "bad_mapping": "Chaque ligne doit être de la forme `nom = valeur`.",
+      "empty_mapping": "Ajoutez au moins une caméra.",
+      "bad_location_key": "Les clés d'emplacement n'utilisent que des minuscules, chiffres et _ (par ex. cour, abri)."
+    }
+  },
+  "selector": {
+    "watch_mode": {
+      "options": {
+        "inotify": "Événements fichiers (rapide, disques locaux)",
+        "polling": "Scrutation (partages réseau)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": { "index": { "name": "Index" } },
+    "button": { "rescan": { "name": "Réanalyser" } }
+  }
+}

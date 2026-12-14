@@ -1,13 +1,15 @@
 {
   "domain": "vigie",
   "name": "Vigie",
+  "after_dependencies": ["ffmpeg", "frontend"],
   "codeowners": [],
-  "config_flow": false,
+  "config_flow": true,
   "dependencies": ["http", "websocket_api"],
   "documentation": "https://github.com/OWNER/vigie",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/OWNER/vigie/issues",
   "requirements": [],
-  "version": "0.0.1"
+  "single_config_entry": true,
+  "version": "0.1.0"
 }

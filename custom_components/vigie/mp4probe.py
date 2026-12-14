@@ -135,6 +135,6 @@ def _walk(r: _Reader, start: int, end: int, info: dict, track: dict) -> None:
                 track["tag"] = fourcc.decode("latin-1")
                 track["codec"] = _CODECS.get(fourcc, track["tag"])
                 if len(data) >= 16 + 28:
-                    track["sw"], track["sh"] = struct.unpack(">HH", data[16 + 24:16 + 28])
+                    track["sw"], track["sh"] = struct.unpack(">HH", data[16 + 24 : 16 + 28])
         elif typ in _CONTAINERS:
             _walk(r, body, bend, info, track)

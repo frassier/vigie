@@ -51,6 +51,7 @@ class Progress:
     last_reconcile: float | None = None
     last_error: str | None = None
     timings: dict[str, float] = field(default_factory=dict)
+    stats: dict[str, Any] = field(default_factory=dict)  # db.stats(), refreshed before "ready"
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -93,14 +94,28 @@ def _stat(path: str) -> tuple[int, int] | None:
     return st.st_size, st.st_mtime_ns
 
 
+def _stat_many(root: str, names: list[str]) -> dict[str, tuple[int, int] | None]:
+    return {n: _stat(os.path.join(root, n)) for n in names}
+
+
 def _probe_batch(root: str, items: list[tuple[int, str]]) -> list[tuple[int, dict | None]]:
     out: list[tuple[int, dict | None]] = []
     for fid, name in items:
         try:
             info = probe_mp4(os.path.join(root, name))
-            out.append((fid, {"duration": info.duration, "width": info.width,
-                              "height": info.height, "codec": info.codec,
-                              "codec_tag": info.codec_tag, "moov_first": info.moov_first}))
+            out.append(
+                (
+                    fid,
+                    {
+                        "duration": info.duration,
+                        "width": info.width,
+                        "height": info.height,
+                        "codec": info.codec,
+                        "codec_tag": info.codec_tag,
+                        "moov_first": info.moov_first,
+                    },
+                )
+            )
         except (ProbeError, OSError) as err:
             _LOGGER.debug("probe failed for a clip: %s", err)
             out.append((fid, None))
@@ -173,8 +188,12 @@ class Indexer:
         listing: dict[str, tuple[int, int]] = {}
         try:
             while not lister.done:
-                listing.update(await self._paced(
-                    lambda: self.hass.async_add_executor_job(lister.next_chunk, LIST_CHUNK), "list"))
+                listing.update(
+                    await self._paced(
+                        lambda: self.hass.async_add_executor_job(lister.next_chunk, LIST_CHUNK),
+                        "list",
+                    )
+                )
         finally:
             await self.hass.async_add_executor_job(lister.close)
         return listing
@@ -184,10 +203,11 @@ class Indexer:
         after = 0
         while True:
             rows = await self._paced(
-                lambda: self.store.call("known_files_chunk", after, LIST_CHUNK), "known")
+                lambda after=after: self.store.call("known_files_chunk", after, LIST_CHUNK), "known"
+            )
             if not rows:
                 return known
-            for fid, name, size, mtime in rows:
+            for _fid, name, size, mtime in rows:
                 known[name] = (size, mtime)
             after = rows[-1][0]
 
@@ -212,9 +232,11 @@ class Indexer:
             todo = new + changed
             parsed: list[Parsed] = []
             for i in range(0, len(todo), PARSE_CHUNK):
-                part = todo[i:i + PARSE_CHUNK]
+                part = todo[i : i + PARSE_CHUNK]
                 ok, bad = await self._paced(
-                    lambda part=part: self.hass.async_add_executor_job(self._parse_many, part), "parse")
+                    lambda part=part: self.hass.async_add_executor_job(self._parse_many, part),
+                    "parse",
+                )
                 parsed.extend(ok)
                 if bad:
                     await self.store.call("record_skipped", bad)
@@ -224,28 +246,40 @@ class Indexer:
             done = 0
             for chunk in _time_chunks(parsed, BATCH):
                 items = [(p, *listing[p.name]) for p in chunk]
-                self._emit(await self._paced(
-                    lambda items=items: self.store.call("add_files", items), "insert"))
+                self._emit(
+                    await self._paced(
+                        lambda items=items: self.store.call("add_files", items), "insert"
+                    )
+                )
                 done += len(chunk)
                 self._set(progress=min(99, int(done * 100 / total)), files_indexed=done)
             for i in range(0, len(gone), BATCH):
-                part = gone[i:i + BATCH]
-                self._emit(await self._paced(
-                    lambda part=part: self.store.call("mark_gone", part), "gone"))
+                part = gone[i : i + BATCH]
+                self._emit(
+                    await self._paced(lambda part=part: self.store.call("mark_gone", part), "gone")
+                )
             stats = await self.store.call("stats")
+            self.progress.stats = stats
             now = time.time()
             self.progress.timings.update(
-                list_s=round(t_list - t0, 3), parse_s=round(t_parse - t_list, 3),
-                insert_s=round(time.monotonic() - t_parse, 3), scan_total_s=round(time.monotonic() - t0, 3),
+                list_s=round(t_list - t0, 3),
+                parse_s=round(t_parse - t_list, 3),
+                insert_s=round(time.monotonic() - t_parse, 3),
+                scan_total_s=round(time.monotonic() - t0, 3),
             )
             self._set(
-                progress=100, skipped=stats["skipped"],
+                progress=100,
+                skipped=stats["skipped"],
                 files_indexed=sum(stats["files"].values()),
                 **({"last_full_scan": now} if initial else {"last_reconcile": now}),
             )
             _LOGGER.info(
                 "scan: %d listed, %d new, %d changed, %d gone, %d skipped in %.2fs",
-                len(listing), len(new), len(changed), len(gone), len(todo) - len(parsed),
+                len(listing),
+                len(new),
+                len(changed),
+                len(gone),
+                len(todo) - len(parsed),
                 time.monotonic() - t0,
             )
 
@@ -254,6 +288,7 @@ class Indexer:
         t0 = time.monotonic()
         total = await self.store.call("count_pending_probe")
         if not total:
+            self.progress.stats = await self.store.call("stats")
             self._set(phase="ready", progress=100)
             return
         self._set(phase="probing", progress=0)
@@ -263,22 +298,30 @@ class Indexer:
             if not batch:
                 break
             results = await self._paced(
-                lambda batch=batch: self.hass.async_add_executor_job(_probe_batch, self.media_dir, batch),
-                "probe_io")
-            self._emit(await self._paced(
-                lambda results=results: self.store.call("set_probe_results", results), "probe_db"))
+                lambda batch=batch: self.hass.async_add_executor_job(
+                    _probe_batch, self.media_dir, batch
+                ),
+                "probe_io",
+            )
+            self._emit(
+                await self._paced(
+                    lambda results=results: self.store.call("set_probe_results", results),
+                    "probe_db",
+                )
+            )
             done += len(batch)
             self._set(progress=min(99, int(done * 100 / total)))
         self.progress.timings["probe_s"] = round(time.monotonic() - t0, 3)
+        self.progress.stats = await self.store.call("stats")
         self._set(phase="ready", progress=100)
 
     # ------------------------------------------------------------------ watcher
     def start_watcher(self, polling: bool = False) -> str:
         """Start watchdog; returns the mode actually used ('inotify', 'polling' or 'none')."""
         try:
-            from watchdog.events import FileSystemEventHandler  # noqa: PLC0415
-            from watchdog.observers import Observer  # noqa: PLC0415
-            from watchdog.observers.polling import PollingObserver  # noqa: PLC0415
+            from watchdog.events import FileSystemEventHandler
+            from watchdog.observers import Observer
+            from watchdog.observers.polling import PollingObserver
         except ImportError:
             _LOGGER.warning("watchdog not available: relying on periodic reconcile only")
             return "none"
@@ -419,9 +462,8 @@ class Indexer:
         while self._pending:
             await asyncio.sleep(STABLE_POLL)
             now = time.monotonic()
-            names = list(self._pending)
             stats = await self.hass.async_add_executor_job(
-                lambda: {n: _stat(os.path.join(self.media_dir, n)) for n in names}
+                _stat_many, self.media_dir, list(self._pending)
             )
             for n, st in stats.items():
                 if n not in self._pending:
@@ -430,10 +472,9 @@ class Indexer:
                     self._pending.pop(n, None)
                     continue
                 first = self._pending[n]
-                if last.get(n) == st and now - first >= STABLE_SECONDS:
-                    self._pending.pop(n, None)
-                    self._mark_ready(n)
-                elif now - first > STABLE_MAX:
+                if (
+                    last.get(n) == st and now - first >= STABLE_SECONDS
+                ) or now - first > STABLE_MAX:
                     self._pending.pop(n, None)
                     self._mark_ready(n)
                 last[n] = st
