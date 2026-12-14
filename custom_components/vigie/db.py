@@ -1,0 +1,388 @@
+"""SQLite index (SPEC §3.2-3.3, §4.4). Blocking: every method runs on the DB thread only.
+
+The DB thread is a single-thread executor owned by the integration (see store.py), which
+serializes all access: no locks, and SQLite never runs on the event loop.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from .names import FLAG_PROBE_FAILED, Parsed
+
+SCHEMA_VERSION = 1
+MATCH_MARGIN = 5  # seconds around a clip's [start, end] where a still still belongs to it
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS files(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, camera TEXT NOT NULL,
+  location TEXT NOT NULL, ts INTEGER NOT NULL, day TEXT NOT NULL, types INTEGER NOT NULL,
+  extra_tags TEXT, size INTEGER, mtime_ns INTEGER, duration REAL, width INTEGER, height INTEGER,
+  codec TEXT, codec_tag TEXT, moov_first INTEGER, probed INTEGER NOT NULL DEFAULT 0,
+  flags INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'active', trashed_at INTEGER,
+  trash_name TEXT, event_id INTEGER);
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, clip_id INTEGER, camera TEXT NOT NULL,
+  location TEXT NOT NULL, ts INTEGER NOT NULL, end_ts INTEGER NOT NULL, day TEXT NOT NULL,
+  types INTEGER NOT NULL, still_count INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL DEFAULT 'active');
+CREATE TABLE IF NOT EXISTS cache(
+  file_id INTEGER NOT NULL, variant TEXT NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL,
+  last_used INTEGER NOT NULL, PRIMARY KEY(file_id, variant));
+CREATE TABLE IF NOT EXISTS skipped(name TEXT PRIMARY KEY, reason TEXT NOT NULL, seen_at INTEGER);
+CREATE TABLE IF NOT EXISTS journal(
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user_id TEXT, action TEXT NOT NULL, file TEXT,
+  src TEXT, dst TEXT, ok INTEGER NOT NULL, error TEXT);
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE INDEX IF NOT EXISTS ev_feed ON events(state, ts DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ev_day ON events(state, day);
+CREATE INDEX IF NOT EXISTS ev_loc ON events(state, location, ts DESC);
+CREATE INDEX IF NOT EXISTS ev_cam ON events(camera, ts);
+CREATE INDEX IF NOT EXISTS f_event ON files(event_id);
+CREATE INDEX IF NOT EXISTS f_match ON files(camera, kind, ts);
+CREATE INDEX IF NOT EXISTS f_probe ON files(kind, probed, ts DESC);
+"""
+
+
+def event_key(anchor_name: str) -> str:
+    return hashlib.sha1(anchor_name.encode()).hexdigest()[:16]
+
+
+@dataclass
+class Changes:
+    """Event ids touched by an operation, for subscriber pushes."""
+
+    added: set[int] = field(default_factory=set)
+    updated: set[int] = field(default_factory=set)
+    removed: set[str] = field(default_factory=set)  # keys (rows are gone)
+
+    def merge(self, other: Changes) -> None:
+        self.added |= other.added
+        self.updated |= other.updated - other.added
+        self.removed |= other.removed
+
+    def normalize(self) -> Changes:
+        self.updated -= self.added
+        return self
+
+    def __bool__(self) -> bool:
+        return bool(self.added or self.updated or self.removed)
+
+
+class VigieDB:
+    def __init__(self, path: str, default_window: int = 60) -> None:
+        self.path = path
+        self.default_window = default_window
+        self.conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        c = self.conn
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")
+        c.execute("PRAGMA temp_store=MEMORY")
+        c.execute("PRAGMA cache_size=-16000")
+        c.executescript(_SCHEMA)
+        if self.meta("schema_version") is None:
+            self.set_meta("schema_version", str(SCHEMA_VERSION))
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # ------------------------------------------------------------------ meta
+    def meta(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (key, value))
+
+    # ------------------------------------------------------------------ scan support
+    def known_files(self) -> dict[str, tuple[int | None, int | None]]:
+        """name -> (size, mtime_ns) for active files."""
+        return {
+            r[0]: (r[1], r[2])
+            for r in self.conn.execute("SELECT name, size, mtime_ns FROM files WHERE state='active'")
+        }
+
+    def skipped_names(self) -> set[str]:
+        return {r[0] for r in self.conn.execute("SELECT name FROM skipped")}
+
+    def record_skipped(self, items: Iterable[tuple[str, str]]) -> None:
+        now = int(time.time())
+        self.conn.executemany(
+            "INSERT OR REPLACE INTO skipped(name, reason, seen_at) VALUES(?, ?, ?)",
+            [(n, r, now) for n, r in items],
+        )
+
+    def forget_skipped(self, names: Iterable[str]) -> None:
+        self.conn.executemany("DELETE FROM skipped WHERE name=?", [(n,) for n in names])
+
+    # ------------------------------------------------------------------ insert / update
+    def add_files(self, items: list[tuple[Parsed, int, int]]) -> Changes:
+        """Insert or refresh (parsed, size, mtime_ns) items in one transaction.
+
+        Clips are placed before stills so a batch keeps clips and their stills together.
+        """
+        ch = Changes()
+        items = sorted(items, key=lambda it: (it[0].kind != "clip", -it[0].ts))
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            for p, size, mtime_ns in items:
+                row = c.execute("SELECT id, state, event_id FROM files WHERE name=?", (p.name,)).fetchone()
+                if row and row["state"] == "active":
+                    c.execute(
+                        "UPDATE files SET size=?, mtime_ns=?, probed=0 WHERE id=?",
+                        (size, mtime_ns, row["id"]),
+                    )
+                    continue
+                if row:  # was gone or trashed: start fresh
+                    self._detach_file(row["id"], ch)
+                    c.execute("DELETE FROM files WHERE id=?", (row["id"],))
+                cur = c.execute(
+                    "INSERT INTO files(name, kind, camera, location, ts, day, types, extra_tags,"
+                    " size, mtime_ns, flags) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (p.name, p.kind, p.camera, p.location, p.ts, p.day, p.types,
+                     json.dumps(p.extra_tags) if p.extra_tags else None, size, mtime_ns, p.flags),
+                )
+                fid = cur.lastrowid
+                if p.kind == "clip":
+                    self._place_clip(fid, ch)
+                else:
+                    self._place_still(fid, ch)
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        return ch.normalize()
+
+    def mark_gone(self, names: Iterable[str]) -> Changes:
+        ch = Changes()
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            for name in names:
+                row = c.execute(
+                    "SELECT id FROM files WHERE name=? AND state='active'", (name,)
+                ).fetchone()
+                if row:
+                    self._detach_file(row["id"], ch)
+                    c.execute("UPDATE files SET state='gone', event_id=NULL WHERE id=?", (row["id"],))
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        return ch.normalize()
+
+    # ------------------------------------------------------------------ probe pass
+    def pending_probe(self, limit: int) -> list[tuple[int, str]]:
+        return [
+            (r[0], r[1])
+            for r in self.conn.execute(
+                "SELECT id, name FROM files WHERE kind='clip' AND state='active' AND probed=0"
+                " ORDER BY ts DESC LIMIT ?",
+                (limit,),
+            )
+        ]
+
+    def count_pending_probe(self) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM files WHERE kind='clip' AND state='active' AND probed=0"
+        ).fetchone()[0]
+
+    def set_probe_results(self, results: list[tuple[int, dict | None]]) -> Changes:
+        """results: (file_id, info dict or None if the probe failed)."""
+        ch = Changes()
+        c = self.conn
+        c.execute("BEGIN")
+        try:
+            for fid, info in results:
+                if info is None:
+                    c.execute(
+                        "UPDATE files SET probed=1, flags=flags|? WHERE id=?",
+                        (FLAG_PROBE_FAILED, fid),
+                    )
+                    continue
+                c.execute(
+                    "UPDATE files SET probed=1, duration=?, width=?, height=?, codec=?, codec_tag=?,"
+                    " moov_first=? WHERE id=?",
+                    (info["duration"], info["width"], info["height"], info["codec"],
+                     info["codec_tag"], int(info["moov_first"]), fid),
+                )
+                ev = c.execute(
+                    "SELECT e.id, e.end_ts, e.ts FROM events e JOIN files f ON f.event_id=e.id"
+                    " WHERE f.id=? AND e.clip_id=f.id", (fid,),
+                ).fetchone()
+                if ev and info["duration"]:
+                    new_end = ev["ts"] + max(1, round(info["duration"]))
+                    if new_end != ev["end_ts"]:
+                        c.execute("UPDATE events SET end_ts=? WHERE id=?", (new_end, ev["id"]))
+                        self._rebalance_clip_window(ev["id"], fid, ch)
+                    ch.updated.add(ev["id"])
+            c.execute("COMMIT")
+        except BaseException:
+            c.execute("ROLLBACK")
+            raise
+        return ch.normalize()
+
+    # ------------------------------------------------------------------ matching internals
+    def _file(self, fid: int) -> sqlite3.Row:
+        return self.conn.execute("SELECT * FROM files WHERE id=?", (fid,)).fetchone()
+
+    def _best_clip_event(self, camera: str, ts: int) -> int | None:
+        """Event of the clip of `camera` whose window covers ts; latest start <= ts wins."""
+        m = MATCH_MARGIN
+        rows = self.conn.execute(
+            "SELECT e.id, e.ts FROM events e WHERE e.state='active' AND e.clip_id IS NOT NULL"
+            " AND e.camera=? AND e.ts BETWEEN ? AND ? AND e.end_ts + ? >= ?",
+            (camera, ts - 86_400, ts + m, m, ts),
+        ).fetchall()
+        if not rows:
+            return None
+        before = [r for r in rows if r["ts"] <= ts]
+        if before:
+            return max(before, key=lambda r: (r["ts"], r["id"]))["id"]
+        return min(rows, key=lambda r: (r["ts"] - ts, r["id"]))["id"]
+
+    def _place_clip(self, fid: int, ch: Changes) -> None:
+        f = self._file(fid)
+        end = f["ts"] + (round(f["duration"]) if f["duration"] else self.default_window)
+        cur = self.conn.execute(
+            "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (event_key(f["name"]), fid, f["camera"], f["location"], f["ts"], end, f["day"], f["types"]),
+        )
+        eid = cur.lastrowid
+        self.conn.execute("UPDATE files SET event_id=? WHERE id=?", (eid, fid))
+        ch.added.add(eid)
+        self._capture_stills(eid, ch)
+
+    def _capture_stills(self, eid: int, ch: Changes) -> None:
+        """Pull in stills inside this clip's window for which this clip is now the best match."""
+        ev = self.conn.execute("SELECT * FROM events WHERE id=?", (eid,)).fetchone()
+        m = MATCH_MARGIN
+        stills = self.conn.execute(
+            "SELECT id, ts, event_id FROM files WHERE camera=? AND kind='still' AND state='active'"
+            " AND ts BETWEEN ? AND ?",
+            (ev["camera"], ev["ts"] - m, ev["end_ts"] + m),
+        ).fetchall()
+        for s in stills:
+            if s["event_id"] == eid:
+                continue
+            if self._best_clip_event(ev["camera"], s["ts"]) == eid:
+                self._move_file(s["id"], s["event_id"], eid, ch)
+
+    def _rebalance_clip_window(self, eid: int, clip_fid: int, ch: Changes) -> None:
+        ev = self.conn.execute("SELECT * FROM events WHERE id=?", (eid,)).fetchone()
+        for s in self.conn.execute(
+            "SELECT id, ts FROM files WHERE event_id=? AND kind='still'", (eid,)
+        ).fetchall():
+            best = self._best_clip_event(ev["camera"], s["ts"])
+            if best != eid:
+                self._move_file(s["id"], eid, None, ch)
+                self._place_still(s["id"], ch)
+        self._capture_stills(eid, ch)
+
+    def _place_still(self, fid: int, ch: Changes) -> None:
+        f = self._file(fid)
+        target = self._best_clip_event(f["camera"], f["ts"])
+        if target is None:
+            # join a nearby still-only event of the same camera, else start one
+            m = MATCH_MARGIN
+            row = self.conn.execute(
+                "SELECT id FROM events WHERE state='active' AND clip_id IS NULL AND camera=?"
+                " AND ts - ? <= ? AND end_ts + ? >= ? ORDER BY ts DESC LIMIT 1",
+                (f["camera"], m, f["ts"], m, f["ts"]),
+            ).fetchone()
+            if row:
+                target = row["id"]
+            else:
+                cur = self.conn.execute(
+                    "INSERT INTO events(key, clip_id, camera, location, ts, end_ts, day, types)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (event_key(f["name"]), None, f["camera"], f["location"], f["ts"],
+                     f["ts"] + self.default_window, f["day"], f["types"]),
+                )
+                target = cur.lastrowid
+                ch.added.add(target)
+        self._move_file(fid, f["event_id"], target, ch)
+
+    def _move_file(self, fid: int, old: int | None, new: int | None, ch: Changes) -> None:
+        self.conn.execute("UPDATE files SET event_id=? WHERE id=?", (new, fid))
+        if new is not None:
+            self._recompute(new, ch)
+        if old is not None and old != new:
+            self._recompute(old, ch)
+
+    def _detach_file(self, fid: int, ch: Changes) -> None:
+        f = self._file(fid)
+        eid = f["event_id"]
+        if eid is None:
+            return
+        self.conn.execute("UPDATE files SET event_id=NULL WHERE id=?", (fid,))
+        ev = self.conn.execute("SELECT clip_id FROM events WHERE id=?", (eid,)).fetchone()
+        if ev and ev["clip_id"] == fid:
+            # the clip left: its stills go back to matching (another clip or still-only)
+            self.conn.execute("UPDATE events SET clip_id=NULL WHERE id=?", (eid,))
+            stills = self.conn.execute(
+                "SELECT id FROM files WHERE event_id=? AND kind='still'", (eid,)
+            ).fetchall()
+            self._delete_event(eid, ch)
+            for s in stills:
+                self.conn.execute("UPDATE files SET event_id=NULL WHERE id=?", (s["id"],))
+                self._place_still(s["id"], ch)
+        else:
+            self._recompute(eid, ch)
+
+    def _delete_event(self, eid: int, ch: Changes) -> None:
+        row = self.conn.execute("SELECT key FROM events WHERE id=?", (eid,)).fetchone()
+        self.conn.execute("DELETE FROM events WHERE id=?", (eid,))
+        ch.added.discard(eid)
+        ch.updated.discard(eid)
+        if row:
+            ch.removed.add(row["key"])
+
+    def _recompute(self, eid: int, ch: Changes) -> None:
+        ev = self.conn.execute("SELECT * FROM events WHERE id=?", (eid,)).fetchone()
+        if ev is None:
+            return
+        rows = self.conn.execute(
+            "SELECT kind, types, ts FROM files WHERE event_id=? AND state='active'", (eid,)
+        ).fetchall()
+        if not rows:
+            self._delete_event(eid, ch)
+            return
+        types = 0
+        for r in rows:
+            types |= r["types"]
+        stills = sum(1 for r in rows if r["kind"] == "still")
+        if ev["clip_id"] is None:  # still-only: span its stills
+            ts = min(r["ts"] for r in rows)
+            end = max(max(r["ts"] for r in rows), ts + self.default_window)
+            self.conn.execute(
+                "UPDATE events SET types=?, still_count=?, ts=?, end_ts=? WHERE id=?",
+                (types, stills, ts, end, eid),
+            )
+        else:
+            self.conn.execute(
+                "UPDATE events SET types=?, still_count=? WHERE id=?", (types, stills, eid)
+            )
+        if eid not in ch.added:
+            ch.updated.add(eid)
+
+    # ------------------------------------------------------------------ stats
+    def stats(self) -> dict:
+        c = self.conn
+        files = c.execute(
+            "SELECT kind, COUNT(*) FROM files WHERE state='active' GROUP BY kind"
+        ).fetchall()
+        return {
+            "files": {r[0]: r[1] for r in files},
+            "events": c.execute("SELECT COUNT(*) FROM events WHERE state='active'").fetchone()[0],
+            "skipped": c.execute("SELECT COUNT(*) FROM skipped").fetchone()[0],
+            "pending_probe": self.count_pending_probe(),
+        }

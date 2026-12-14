@@ -1,0 +1,46 @@
+# Vigie local test environment (Docker Desktop). See CLAUDE.md "Environment".
+# Usage (from the repo root):
+#   docker compose -f dev/compose.yaml up -d --build
+#   docker compose -f dev/compose.yaml exec devbox bash
+name: vigie-dev
+
+services:
+  ha:
+    image: lscr.io/linuxserver/homeassistant:2026.12.2   # same image family as the user's server
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Paris
+    volumes:
+      - ./ha-config:/config                                  # generated from dev/ha-template by dev/setup.sh (git-ignored)
+      - ../custom_components/vigie:/config/custom_components/vigie
+      - media:/media                                         # Linux-side volume: inotify works like on the server
+    ports:
+      - "127.0.0.1:8124:8123"                               # localhost only
+    restart: unless-stopped
+
+  devbox:
+    build: ./devbox
+    init: true
+    environment:
+      - TZ=Europe/Paris
+      - HA_URL=http://ha:8123
+      - UV_PROJECT_ENVIRONMENT=/opt/venv
+      - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    volumes:
+      - ..:/work
+      - media:/media
+      - venv:/opt/venv
+      - card_node_modules:/work/card/node_modules
+      - e2e_node_modules:/work/e2e/node_modules
+      - playwright:/ms-playwright
+    working_dir: /work
+    command: ["sleep", "infinity"]
+
+volumes:
+  media:
+    name: vigie-media
+  venv:
+  card_node_modules:
+  e2e_node_modules:
+  playwright:

@@ -1,0 +1,27 @@
+﻿# Dev HA configuration (copied to dev/ha-config by dev/setup.sh). Test environment only.
+default_config:
+
+homeassistant:
+  name: Vigie dev
+  time_zone: Europe/Paris
+  country: FR
+  language: fr
+  unit_system: metric
+  currency: EUR
+  media_dirs:
+    local: /media
+  allowlist_external_dirs:
+    - /media
+
+logger:
+  default: warning
+  logs:
+    custom_components.vigie: debug
+
+http:
+  # Realistic: the user may run with IP bans on. The card must never retry signed URLs in a loop.
+  ip_ban_enabled: true
+  login_attempts_threshold: 100
+
+# SPIKE 1 wiring (removed when the config flow lands, ROADMAP 1.8)
+vigie:
