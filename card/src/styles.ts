@@ -220,7 +220,9 @@ export const styles = css`
   }
   .daybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 12px;
             font-size: 15px; font-weight: 600; }
-  .daybar .btn { height: 34px; font-size: 14px; }
+  .daybar .btn { height: 34px; font-size: 14px; white-space: nowrap; flex: none; }
+  .daybar > span { min-width: 0; }
+  .daynote { display: block; font-size: 13px; font-weight: 400; color: var(--vg-muted); margin-top: 2px; }
   .menu {
     position: absolute; z-index: 20; min-width: 242px; background: var(--vg-raised); border-radius: 12px;
     padding: 6px 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -271,6 +273,7 @@ export const styles = css`
   .shimmer { animation: shimmer 1.2s ease-in-out infinite alternate; }
   @keyframes shimmer { from { opacity: 0.55; } to { opacity: 1; } }
   .error-card { padding: 24px var(--vg-gutter); display: flex; gap: 12px; align-items: flex-start; }
+  .error-card .etitle, .error-card .esub { white-space: normal; }
 
   @media (prefers-reduced-motion: reduce) {
     .ev.fresh, .shimmer { animation: none; }

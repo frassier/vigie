@@ -134,7 +134,10 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - P11 passes: roving tabindex, visible focus, ↑↓ j/k Home/End, Enter → player, Space, m, c, Delete, d, Esc.
   - Fixed: focus was lost when a jump moved the window past the focused row.
   Done when: the 1440×900 screenshots are reviewed and the P11 keyboard-only script passes.
-- [ ] **2.9 States.** Loading, indexing, empties (incl. "Aucun événement ce jour-là" after a calendar jump, from Audit E), connection lost, error, media error.
+- [x] **2.9 States.** Loading, indexing, empties (incl. "Aucun événement ce jour-là" after a calendar jump, from Audit E), connection lost, error, media error.
+  - P9: 10 states at phone and desktop are in `docs/screens/2.9/states/`.
+  - P10: every backend error key has fr and en text (unit test), and e2e checks that no raw text, "undefined" or object dumps appear.
+  - Fixed: the missing-integration title was truncated, and the day bar wrapped.
   Done when: P9 screenshots exist for every state at both sizes and P10 passes.
 - [ ] **2.10 Editor + YAML docs.** `getConfigForm` covering every option; README section.
   Done when: changing each option in the visual editor updates the card (e2e), and the YAML reference is documented.

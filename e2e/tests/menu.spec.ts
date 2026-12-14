@@ -18,7 +18,7 @@ async function pickEvent(c: Locator): Promise<string> {
   // an ordinary event that has a clip (a chevron), never the long clips the player tests use
   for (const k of keys) {
     if (PROTECTED.has(k)) continue;
-    if (await c.locator(`.ev[data-key="${k}"] button[aria-expanded]`).count()) return k;
+    if (await c.locator(`.ev[data-key="${k}"] button.chev`).count()) return k;
   }
   throw new Error("no suitable event");
 }
@@ -88,5 +88,5 @@ test("a viewer can download but not delete", async ({ page }) => {
   // the viewer's profile language may differ: check structure, not words
   await expect(c.locator(".menu button")).toHaveCount(1);
   await expect(c.locator(".menu .danger")).toHaveCount(0);
-  await expect(c.locator(".titlebar .iconbtn")).toHaveCount(0); // no Corbeille button
+  await expect(c.locator(".titlebar .iconbtn")).toHaveCount(1); // the calendar only: no Corbeille
 });

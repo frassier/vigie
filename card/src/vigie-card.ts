@@ -859,7 +859,9 @@ export class VigieCard extends LitElement {
           @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${icon(TYPE_ICON[k], 18)}${t(`type.${k}`)}</button>`)}
     </div>
     ${this.filters.day_to
-      ? html`<div class="daybar"><span>${dayLabel(this.filters.day_to, todayIn(this.tz), this.uiLang, t)}</span>
+      ? html`<div class="daybar"><span>${dayLabel(this.filters.day_to, todayIn(this.tz), this.uiLang, t)}
+            ${this.load === "ready" && this.events[0]?.day !== this.filters.day_to
+              ? html`<span class="daynote">${t("empty.day.title")}</span>` : nothing}</span>
           <button class="btn" @click=${this.backToLatest}>${icon(I.chevronUp, 20)}${t("newer")}</button></div>`
       : nothing}`;
   }
@@ -948,7 +950,7 @@ export class VigieCard extends LitElement {
         </div>
         <div class="actions">
           ${!this.split && ev.has_clip
-            ? html`<button class="iconbtn" aria-expanded=${expanded} aria-label=${t(expanded ? "collapse" : "expand")}
+            ? html`<button class="iconbtn chev" aria-expanded=${expanded} aria-label=${t(expanded ? "collapse" : "expand")}
                 @click=${() => this.toggle(ev)}>${icon(expanded ? I.chevronUp : I.chevronDown)}</button>`
             : nothing}
           ${this.canDownload(ev) || this.canDelete()

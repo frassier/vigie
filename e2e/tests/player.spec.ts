@@ -17,7 +17,7 @@ test.beforeEach(({}, info) => test.skip(info.project.name.includes("desktop"), "
 async function expand(c: Locator, k: string) {
   const row = c.locator(`.ev[data-key="${k}"]`);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.locator("button[aria-expanded]").click();
+  await row.locator("button.chev").click();
   await expect(row.locator("vigie-player")).toBeVisible();
   return row;
 }
@@ -52,8 +52,8 @@ test("P8: at most one video loaded at a time", async ({ page }) => {
   let maxLoaded = 0;
   for (const k of keys) {
     const row = c.locator(`.ev[data-key="${k}"]`);
-    if (!(await row.locator("button[aria-expanded]").count())) continue;
-    await row.locator("button[aria-expanded]").click();
+    if (!(await row.locator("button.chev").count())) continue;
+    await row.locator("button.chev").click();
     const play = row.locator("vigie-player .play");
     if (await play.count()) await play.click();
     await page.waitForTimeout(700);

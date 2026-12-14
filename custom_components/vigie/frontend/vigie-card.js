@@ -264,7 +264,7 @@ z.elementStyles = [], z.shadowRootOptions = { mode: "open" }, z[K("elementProper
  */
 const ve = globalThis, He = (r) => r, re = ve.trustedTypes, Me = re ? re.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, Fe = "$lit$", S = `lit$${Math.random().toFixed(9).slice(2)}$`, Ne = "?" + S, ut = `<${Ne}>`, O = document, Y = () => O.createComment(""), G = (r) => r === null || typeof r != "object" && typeof r != "function", fe = Array.isArray, gt = (r) => fe(r) || typeof r?.[Symbol.iterator] == "function", le = `[ 	
 \f\r]`, B = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Le = /-->/g, Se = />/g, T = RegExp(`>|${le}(?:([^\\s"'>=/]+)(${le}*=${le}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), Ee = /'/g, Ve = /"/g, Ie = /^(?:script|style|textarea|title)$/i, je = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), l = je(1), vt = je(2), U = Symbol.for("lit-noChange"), p = Symbol.for("lit-nothing"), Te = /* @__PURE__ */ new WeakMap(), P = O.createTreeWalker(O, 129);
+\f\r"'\`<>=]|("|')|))|$)`, "g"), Ee = /'/g, Ve = /"/g, Ie = /^(?:script|style|textarea|title)$/i, je = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), a = je(1), vt = je(2), U = Symbol.for("lit-noChange"), p = Symbol.for("lit-nothing"), Te = /* @__PURE__ */ new WeakMap(), P = O.createTreeWalker(O, 129);
 function Be(r, e) {
   if (!fe(r) || !r.hasOwnProperty("raw")) throw Error("invalid template strings array");
   return Me !== void 0 ? Me.createHTML(e) : e;
@@ -273,11 +273,11 @@ const ft = (r, e) => {
   const t = r.length - 1, i = [];
   let s, o = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", n = B;
   for (let d = 0; d < t; d++) {
-    const a = r[d];
+    const l = r[d];
     let c, v, h = -1, g = 0;
-    for (; g < a.length && (n.lastIndex = g, v = n.exec(a), v !== null); ) g = n.lastIndex, n === B ? v[1] === "!--" ? n = Le : v[1] !== void 0 ? n = Se : v[2] !== void 0 ? (Ie.test(v[2]) && (s = RegExp("</" + v[2], "g")), n = T) : v[3] !== void 0 && (n = T) : n === T ? v[0] === ">" ? (n = s ?? B, h = -1) : v[1] === void 0 ? h = -2 : (h = n.lastIndex - v[2].length, c = v[1], n = v[3] === void 0 ? T : v[3] === '"' ? Ve : Ee) : n === Ve || n === Ee ? n = T : n === Le || n === Se ? n = B : (n = T, s = void 0);
+    for (; g < l.length && (n.lastIndex = g, v = n.exec(l), v !== null); ) g = n.lastIndex, n === B ? v[1] === "!--" ? n = Le : v[1] !== void 0 ? n = Se : v[2] !== void 0 ? (Ie.test(v[2]) && (s = RegExp("</" + v[2], "g")), n = T) : v[3] !== void 0 && (n = T) : n === T ? v[0] === ">" ? (n = s ?? B, h = -1) : v[1] === void 0 ? h = -2 : (h = n.lastIndex - v[2].length, c = v[1], n = v[3] === void 0 ? T : v[3] === '"' ? Ve : Ee) : n === Ve || n === Ee ? n = T : n === Le || n === Se ? n = B : (n = T, s = void 0);
     const f = n === T && r[d + 1].startsWith("/>") ? " " : "";
-    o += n === B ? a + ut : h >= 0 ? (i.push(c), a.slice(0, h) + Fe + a.slice(h) + S + f) : a + S + (h === -2 ? d : f);
+    o += n === B ? l + ut : h >= 0 ? (i.push(c), l.slice(0, h) + Fe + l.slice(h) + S + f) : l + S + (h === -2 ? d : f);
   }
   return [Be(r, o + (r[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), i];
 };
@@ -286,29 +286,29 @@ class J {
     let s;
     this.parts = [];
     let o = 0, n = 0;
-    const d = e.length - 1, a = this.parts, [c, v] = ft(e, t);
+    const d = e.length - 1, l = this.parts, [c, v] = ft(e, t);
     if (this.el = J.createElement(c, i), P.currentNode = this.el.content, t === 2 || t === 3) {
       const h = this.el.content.firstChild;
       h.replaceWith(...h.childNodes);
     }
-    for (; (s = P.nextNode()) !== null && a.length < d; ) {
+    for (; (s = P.nextNode()) !== null && l.length < d; ) {
       if (s.nodeType === 1) {
         if (s.hasAttributes()) for (const h of s.getAttributeNames()) if (h.endsWith(Fe)) {
           const g = v[n++], f = s.getAttribute(h).split(S), x = /([.?@])?(.*)/.exec(g);
-          a.push({ type: 1, index: o, name: x[2], strings: f, ctor: x[1] === "." ? yt : x[1] === "?" ? bt : x[1] === "@" ? $t : ne }), s.removeAttribute(h);
-        } else h.startsWith(S) && (a.push({ type: 6, index: o }), s.removeAttribute(h));
+          l.push({ type: 1, index: o, name: x[2], strings: f, ctor: x[1] === "." ? yt : x[1] === "?" ? bt : x[1] === "@" ? $t : ne }), s.removeAttribute(h);
+        } else h.startsWith(S) && (l.push({ type: 6, index: o }), s.removeAttribute(h));
         if (Ie.test(s.tagName)) {
           const h = s.textContent.split(S), g = h.length - 1;
           if (g > 0) {
             s.textContent = re ? re.emptyScript : "";
-            for (let f = 0; f < g; f++) s.append(h[f], Y()), P.nextNode(), a.push({ type: 2, index: ++o });
+            for (let f = 0; f < g; f++) s.append(h[f], Y()), P.nextNode(), l.push({ type: 2, index: ++o });
             s.append(h[g], Y());
           }
         }
-      } else if (s.nodeType === 8) if (s.data === Ne) a.push({ type: 2, index: o });
+      } else if (s.nodeType === 8) if (s.data === Ne) l.push({ type: 2, index: o });
       else {
         let h = -1;
-        for (; (h = s.data.indexOf(S, h + 1)) !== -1; ) a.push({ type: 7, index: o }), h += S.length - 1;
+        for (; (h = s.data.indexOf(S, h + 1)) !== -1; ) l.push({ type: 7, index: o }), h += S.length - 1;
       }
       o++;
     }
@@ -337,13 +337,13 @@ class mt {
   u(e) {
     const { el: { content: t }, parts: i } = this._$AD, s = (e?.creationScope ?? O).importNode(t, !0);
     P.currentNode = s;
-    let o = P.nextNode(), n = 0, d = 0, a = i[0];
-    for (; a !== void 0; ) {
-      if (n === a.index) {
+    let o = P.nextNode(), n = 0, d = 0, l = i[0];
+    for (; l !== void 0; ) {
+      if (n === l.index) {
         let c;
-        a.type === 2 ? c = new j(o, o.nextSibling, this, e) : a.type === 1 ? c = new a.ctor(o, a.name, a.strings, this, e) : a.type === 6 && (c = new xt(o, this, e)), this._$AV.push(c), a = i[++d];
+        l.type === 2 ? c = new j(o, o.nextSibling, this, e) : l.type === 1 ? c = new l.ctor(o, l.name, l.strings, this, e) : l.type === 6 && (c = new xt(o, this, e)), this._$AV.push(c), l = i[++d];
       }
-      n !== a?.index && (o = P.nextNode(), n++);
+      n !== l?.index && (o = P.nextNode(), n++);
     }
     return P.currentNode = O, s;
   }
@@ -427,8 +427,8 @@ class ne {
     if (o === void 0) e = I(this, e, t, 0), n = !G(e) || e !== this._$AH && e !== U, n && (this._$AH = e);
     else {
       const d = e;
-      let a, c;
-      for (e = o[0], a = 0; a < o.length - 1; a++) c = I(this, d[i + a], t, a), c === U && (c = this._$AH[a]), n ||= !G(c) || c !== this._$AH[a], c === p ? e = p : e !== p && (e += (c ?? "") + o[a + 1]), this._$AH[a] = c;
+      let l, c;
+      for (e = o[0], l = 0; l < o.length - 1; l++) c = I(this, d[i + l], t, l), c === U && (c = this._$AH[l]), n ||= !G(c) || c !== this._$AH[l], c === p ? e = p : e !== p && (e += (c ?? "") + o[l + 1]), this._$AH[l] = c;
     }
     n && !s && this.j(e);
   }
@@ -530,8 +530,8 @@ const Ct = { attribute: !0, type: String, converter: se, reflect: !1, hasChanged
   if (o === void 0 && globalThis.litPropertyMetadata.set(s, o = /* @__PURE__ */ new Map()), i === "setter" && ((r = Object.create(r)).wrapped = !0), o.set(t.name, r), i === "accessor") {
     const { name: n } = t;
     return { set(d) {
-      const a = e.get.call(this);
-      e.set.call(this, d), this.requestUpdate(n, a, r, !0, d);
+      const l = e.get.call(this);
+      e.set.call(this, d), this.requestUpdate(n, l, r, !0, d);
     }, init(d) {
       return d !== void 0 && this.C(n, void 0, r, d), d;
     } };
@@ -539,8 +539,8 @@ const Ct = { attribute: !0, type: String, converter: se, reflect: !1, hasChanged
   if (i === "setter") {
     const { name: n } = t;
     return function(d) {
-      const a = this[n];
-      e.call(this, d), this.requestUpdate(n, a, r, !0, d);
+      const l = this[n];
+      e.call(this, d), this.requestUpdate(n, l, r, !0, d);
     };
   }
   throw Error("Unsupported decorator location: " + i);
@@ -613,14 +613,14 @@ const { I: Vt } = wt, De = (r) => r, Pe = () => document.createComment(""), Z = 
   } else {
     const o = t._$AB.nextSibling, n = t._$AM, d = n !== r;
     if (d) {
-      let a;
-      t._$AQ?.(r), t._$AM = r, t._$AP !== void 0 && (a = r._$AU) !== n._$AU && t._$AP(a);
+      let l;
+      t._$AQ?.(r), t._$AM = r, t._$AP !== void 0 && (l = r._$AU) !== n._$AU && t._$AP(l);
     }
     if (o !== s || d) {
-      let a = t._$AA;
-      for (; a !== o; ) {
-        const c = De(a).nextSibling;
-        De(i).insertBefore(a, s), a = c;
+      let l = t._$AA;
+      for (; l !== o; ) {
+        const c = De(l).nextSibling;
+        De(i).insertBefore(l, s), l = c;
       }
     }
   }
@@ -655,32 +655,32 @@ const Re = (r, e, t) => {
   update(r, [e, t, i]) {
     const s = Pt(r), { values: o, keys: n } = this.dt(e, t, i);
     if (!Array.isArray(s)) return this.ut = n, o;
-    const d = this.ut ??= [], a = [];
+    const d = this.ut ??= [], l = [];
     let c, v, h = 0, g = s.length - 1, f = 0, x = o.length - 1;
     for (; h <= g && f <= x; ) if (s[h] === null) h++;
     else if (s[g] === null) g--;
-    else if (d[h] === n[f]) a[f] = D(s[h], o[f]), h++, f++;
-    else if (d[g] === n[x]) a[x] = D(s[g], o[x]), g--, x--;
-    else if (d[h] === n[x]) a[x] = D(s[h], o[x]), Z(r, a[x + 1], s[h]), h++, x--;
-    else if (d[g] === n[f]) a[f] = D(s[g], o[f]), Z(r, s[h], s[g]), g--, f++;
+    else if (d[h] === n[f]) l[f] = D(s[h], o[f]), h++, f++;
+    else if (d[g] === n[x]) l[x] = D(s[g], o[x]), g--, x--;
+    else if (d[h] === n[x]) l[x] = D(s[h], o[x]), Z(r, l[x + 1], s[h]), h++, x--;
+    else if (d[g] === n[f]) l[f] = D(s[g], o[f]), Z(r, s[h], s[g]), g--, f++;
     else if (c === void 0 && (c = Re(n, f, x), v = Re(d, h, g)), c.has(d[h])) if (c.has(d[g])) {
       const L = v.get(n[f]), ae = L !== void 0 ? s[L] : null;
       if (ae === null) {
         const we = Z(r, s[h]);
-        D(we, o[f]), a[f] = we;
-      } else a[f] = D(ae, o[f]), Z(r, s[h], ae), s[L] = null;
+        D(we, o[f]), l[f] = we;
+      } else l[f] = D(ae, o[f]), Z(r, s[h], ae), s[L] = null;
       f++;
     } else he(s[g]), g--;
     else he(s[h]), h++;
     for (; f <= x; ) {
-      const L = Z(r, a[x + 1]);
-      D(L, o[f]), a[f++] = L;
+      const L = Z(r, l[x + 1]);
+      D(L, o[f]), l[f++] = L;
     }
     for (; h <= g; ) {
       const L = s[h++];
       L !== null && he(L);
     }
-    return this.ut = n, Dt(r, a), U;
+    return this.ut = n, Dt(r, l), U;
   }
 });
 class Ot {
@@ -1071,24 +1071,24 @@ const Oe = (r) => String(r).padStart(2, "0"), q = (r, e, t) => `${r}-${Oe(e + 1)
     s > this.today || (this.focusDay = s, (i.getUTCMonth() !== this.month || i.getUTCFullYear() !== this.year) && (this.year = i.getUTCFullYear(), this.month = i.getUTCMonth(), this.load()), this.updateComplete.then(() => this.renderRoot.querySelector(`[data-day="${s}"]`)?.focus()));
   }
   render() {
-    const e = this.t, i = (new Date(Date.UTC(this.year, this.month, 1)).getUTCDay() + 6) % 7, s = new Date(Date.UTC(this.year, this.month + 1, 0)).getUTCDate(), o = Math.max(1, ...Object.values(this.counts)), n = Array.from({ length: 7 }, (c, v) => new Intl.DateTimeFormat(this.lang === "fr" ? "fr-FR" : "en-GB", { weekday: "narrow", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + v)))), d = !!this.firstDay && q(this.year, this.month, 1) <= this.firstDay, a = q(this.year, this.month, 1).slice(0, 7) >= this.today.slice(0, 7);
-    return l`
+    const e = this.t, i = (new Date(Date.UTC(this.year, this.month, 1)).getUTCDay() + 6) % 7, s = new Date(Date.UTC(this.year, this.month + 1, 0)).getUTCDate(), o = Math.max(1, ...Object.values(this.counts)), n = Array.from({ length: 7 }, (c, v) => new Intl.DateTimeFormat(this.lang === "fr" ? "fr-FR" : "en-GB", { weekday: "narrow", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + v)))), d = !!this.firstDay && q(this.year, this.month, 1) <= this.firstDay, l = q(this.year, this.month, 1).slice(0, 7) >= this.today.slice(0, 7);
+    return a`
       <div class="head">
         <button class="nav" aria-label=${e("calendar.prev")} ?disabled=${d} @click=${() => this.shift(-1)}>${m(y.chevronLeft)}</button>
         <h2 aria-live="polite">${Ft(this.year, this.month, this.lang)}</h2>
-        <button class="nav" aria-label=${e("calendar.next")} ?disabled=${a} @click=${() => this.shift(1)}>${m(y.chevronRight)}</button>
+        <button class="nav" aria-label=${e("calendar.next")} ?disabled=${l} @click=${() => this.shift(1)}>${m(y.chevronRight)}</button>
       </div>
       <div class="grid" role="grid" @keydown=${this.onKey}>
-        ${n.map((c) => l`<div class="dow" aria-hidden="true">${c}</div>`)}
-        ${Array.from({ length: i }, () => l`<div></div>`)}
+        ${n.map((c) => a`<div class="dow" aria-hidden="true">${c}</div>`)}
+        ${Array.from({ length: i }, () => a`<div></div>`)}
         ${Array.from({ length: s }, (c, v) => {
       const h = q(this.year, this.month, v + 1), g = this.counts[h] ?? 0, f = g ? Math.round(4 + 8 * Math.sqrt(g / o)) : 0, x = h > this.today;
-      return l`<button class="day ${h === this.selected ? "sel" : ""} ${h === this.today ? "today" : ""}"
+      return a`<button class="day ${h === this.selected ? "sel" : ""} ${h === this.today ? "today" : ""}"
               data-day=${h} ?disabled=${!g || x} tabindex=${h === this.focusDay ? 0 : -1}
               aria-label="${h}, ${e("calendar.events", { n: g })}" title=${g ? e("calendar.events", { n: g }) : ""}
               @click=${() => this.pick(h)}>
             <span>${v + 1}</span>
-            ${f ? l`<span class="dot" style="width:${f}px;height:${f}px"></span>` : p}
+            ${f ? a`<span class="dot" style="width:${f}px;height:${f}px"></span>` : p}
           </button>`;
     })}
       </div>`;
@@ -1366,7 +1366,7 @@ const k = (C = class extends E {
   // ------------------------------------------------------------------ render
   render() {
     const e = this.t, t = this.ev.square ? "1 / 1" : "16 / 9", i = this.phase === "loading", s = this.phase === "idle" || this.phase === "paused" || this.phase === "ended", o = this.phase === "error" || this.phase === "unsupported";
-    return l`<div class="box ${this.pseudoFs ? "pfs" : ""}" style="aspect-ratio:${t}" tabindex="0"
+    return a`<div class="box ${this.pseudoFs ? "pfs" : ""}" style="aspect-ratio:${t}" tabindex="0"
         @keydown=${this.onKey} aria-label=${e("player.play")}>
       <video playsinline preload="none" poster=${this.poster || p} .muted=${this.muted}
         @click=${() => this.toggle()}
@@ -1392,22 +1392,22 @@ const k = (C = class extends E {
       this.progress = n.duration ? n.currentTime / n.duration : 0;
     }}
         @error=${() => void this.onError()}></video>
-      ${i ? l`<div class="spin" role="progressbar" aria-label="…"></div>` : p}
-      ${s && !o ? l`<button class="play" aria-label=${e("player.play")} @click=${() => void this.play()}>${m(y.play)}</button>` : p}
-      ${o ? l`<div class="msg" role="alert">${m(y.alert, 28)}
+      ${i ? a`<div class="spin" role="progressbar" aria-label="…"></div>` : p}
+      ${s && !o ? a`<button class="play" aria-label=${e("player.play")} @click=${() => void this.play()}>${m(y.play)}</button>` : p}
+      ${o ? a`<div class="msg" role="alert">${m(y.alert, 28)}
             <div>${e(this.phase === "unsupported" ? "player.unsupported" : this.errKey)}</div>
             <div class="row">
-              ${this.phase === "error" ? l`<button @click=${() => {
+              ${this.phase === "error" ? a`<button @click=${() => {
       this.retried = !1, this.phase = "idle", this.url = void 0, this.play();
     }}>
                 ${m(y.refresh)}${e("retry")}</button>` : p}
               <button @click=${this.download}>${m(y.download)}${e("download")}</button>
-            </div></div>` : l`
+            </div></div>` : a`
           <button class="ctl mute" aria-label=${e(this.muted ? "player.unmute" : "player.mute")} aria-pressed=${!this.muted}
             @click=${this.toggleMute}>${m(this.muted ? y.volumeOff : y.volumeOn)}</button>
           <button class="ctl fs" aria-label=${e("player.fullscreen")} @click=${() => void this.fullscreen()}>
             ${m(this.pseudoFs ? y.fullscreenExit : y.fullscreen)}</button>
-          ${this.phase !== "idle" ? l`<div class="bar" @click=${this.onBarClick}><div style="width:${(this.progress * 100).toFixed(2)}%"></div></div>` : p}`}
+          ${this.phase !== "idle" ? a`<div class="bar" @click=${this.onBarClick}><div style="width:${(this.progress * 100).toFixed(2)}%"></div></div>` : p}`}
     </div>`;
   }
 }, C.styles = X`
@@ -1714,7 +1714,9 @@ const Ci = X`
   }
   .daybar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 12px;
             font-size: 15px; font-weight: 600; }
-  .daybar .btn { height: 34px; font-size: 14px; }
+  .daybar .btn { height: 34px; font-size: 14px; white-space: nowrap; flex: none; }
+  .daybar > span { min-width: 0; }
+  .daynote { display: block; font-size: 13px; font-weight: 400; color: var(--vg-muted); margin-top: 2px; }
   .menu {
     position: absolute; z-index: 20; min-width: 242px; background: var(--vg-raised); border-radius: 12px;
     padding: 6px 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -1765,6 +1767,7 @@ const Ci = X`
   .shimmer { animation: shimmer 1.2s ease-in-out infinite alternate; }
   @keyframes shimmer { from { opacity: 0.55; } to { opacity: 1; } }
   .error-card { padding: 24px var(--vg-gutter); display: flex; gap: 12px; align-items: flex-start; }
+  .error-card .etitle, .error-card .esub { white-space: normal; }
 
   @media (prefers-reduced-motion: reduce) {
     .ev.fresh, .shimmer { animation: none; }
@@ -1844,11 +1847,11 @@ const $e = class $e extends E {
   }
   render() {
     const e = this.t, t = N(this.sc.time_zone);
-    return !this.loading && !this.events.length ? l`<div class="state"><div class="spine"></div><h2>${e("trash.empty_state")}</h2></div>` : l`
-      ${this.events.length ? l`<div class="top"><button class="btn danger" @click=${this.emptyAll}>
+    return !this.loading && !this.events.length ? a`<div class="state"><div class="spine"></div><h2>${e("trash.empty_state")}</h2></div>` : a`
+      ${this.events.length ? a`<div class="top"><button class="btn danger" @click=${this.emptyAll}>
         ${m(y.deleteForever, 20)}${e("trash.empty")}</button></div>` : p}
-      ${this.events.map((i) => l`<div class="row" data-key=${i.key}>
-        <div class="badges">${i.types.map((s) => l`<span class="badge t-${s}">${m(te[s], 19)}</span>`)}</div>
+      ${this.events.map((i) => a`<div class="row" data-key=${i.key}>
+        <div class="badges">${i.types.map((s) => a`<span class="badge t-${s}">${m(te[s], 19)}</span>`)}</div>
         <p class="etitle">${ee(i.types, e)}</p>
         <div class="esub">${F(i.day, t, this.lang, e)} • ${i.time} • ${this.loc(i.location)}</div>
         <div class="meta">${i.purge_at ? e("trash.purge_on", { date: Nt(i.purge_at, this.sc.time_zone, this.lang) }) : e("trash.never")}</div>
@@ -1859,7 +1862,7 @@ const $e = class $e extends E {
             ${m(y.deleteForever, 20)}${e("trash.delete_forever")}</button>
         </div>
       </div>`)}
-      ${this.hasMore ? l`<div class="more"><button class="btn" @click=${() => this.load(!1)}>…</button></div>` : p}`;
+      ${this.hasMore ? a`<div class="more"><button class="btn" @click=${() => this.load(!1)}>…</button></div>` : p}`;
   }
 };
 $e.styles = [it, X`
@@ -2148,14 +2151,14 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
     const t = this.events.find((s) => s.key === e.key);
     if (!t) return p;
     const i = this.t;
-    return l`<div class="menu-catcher" @click=${() => this.closeMenu()}></div>
+    return a`<div class="menu-catcher" @click=${() => this.closeMenu()}></div>
       <div class="menu" role="menu" style="top:${e.top}px;right:${e.right}px"
           @keydown=${(s) => this.menuKeys(s)}>
-        ${this.canDownload(t) ? l`<button role="menuitem" @click=${() => {
+        ${this.canDownload(t) ? a`<button role="menuitem" @click=${() => {
       this.menu = void 0, this.download(t.key);
     }}>
           ${m(y.download)}${i("menu.download")}</button>` : p}
-        ${this.canDelete() ? l`<button role="menuitem" class="danger" @click=${() => this.askDelete(t.key)}>
+        ${this.canDelete() ? a`<button role="menuitem" class="danger" @click=${() => this.askDelete(t.key)}>
           ${m(y.delete)}${i("menu.delete")}</button>` : p}
       </div>`;
   }
@@ -2171,7 +2174,7 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
     const e = this.confirm;
     if (!e) return p;
     const t = this.t;
-    return l`<div class="scrim" @click=${(i) => {
+    return a`<div class="scrim" @click=${(i) => {
       i.target === i.currentTarget && (this.confirm = void 0);
     }}>
       <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="vg-dlg-t" aria-describedby="vg-dlg-b">
@@ -2345,9 +2348,9 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
     for (const c of this.events)
       c.day !== s && (o && i.add(o.key), s = c.day, t.push({ kind: "day", id: `d-${s}`, day: s })), t.push({ kind: "event", id: `e-${c.key}`, ev: c }), o = c;
     o && i.add(o.key);
-    const n = Vi(t.map((c) => this.rowHeight(c))), d = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map();
+    const n = Vi(t.map((c) => this.rowHeight(c))), d = /* @__PURE__ */ new Map(), l = /* @__PURE__ */ new Map();
     return t.forEach((c, v) => {
-      c.kind === "event" && (d.set(c.ev.key, v), a.set(c.ev.key, a.size + 1));
+      c.kind === "event" && (d.set(c.ev.key, v), l.set(c.ev.key, l.size + 1));
     }), this.memo = {
       events: this.events,
       expanded: this.expanded,
@@ -2357,7 +2360,7 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
       lastOfDay: i,
       offsets: n,
       index: d,
-      evPos: a
+      evPos: l
     }, this.memo;
   }
   /** One scrollTop read per frame, before any DOM write of the frame: no layout thrash. */
@@ -2376,8 +2379,8 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
       h !== this.topDay && (this.topDay = h);
     }
     o.last >= i.length - 8 && this.loadMore();
-    const a = W(s, t), c = W(s, t + this.viewH), v = [];
-    for (let h = a; h <= c; h++) {
+    const l = W(s, t), c = W(s, t + this.viewH), v = [];
+    for (let h = l; h <= c; h++) {
       const g = i[h];
       g?.kind === "event" && v.push(g.ev);
     }
@@ -2481,27 +2484,27 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
   // ------------------------------------------------------------------ render
   render() {
     const e = this.t, t = N(this.tz), i = this.scrolled && this.topDay ? F(this.topDay, t, this.uiLang, e) : this.config.title ?? e("title"), s = this.config.height ?? (this.isPanel ? "calc(100dvh - var(--header-height, 56px))" : "80vh");
-    return l`
+    return a`
       <ha-card class="card ${this.split ? "split" : ""}" style="--vg-height:${s}">
         <header>
           <div class="titlebar">
-            ${this.view === "trash" ? l`<button class="iconbtn" aria-label=${e("back")} @click=${this.closeTrash}>${m(y.chevronLeft)}</button>
-                     <h1>${e("trash.title")}</h1>` : l`<h1>${i}</h1>
+            ${this.view === "trash" ? a`<button class="iconbtn" aria-label=${e("back")} @click=${this.closeTrash}>${m(y.chevronLeft)}</button>
+                     <h1>${e("trash.title")}</h1>` : a`<h1>${i}</h1>
                      <button class="iconbtn" aria-label=${e("calendar")} title=${e("calendar")} aria-expanded=${this.calOpen}
                        @click=${() => {
       this.calOpen = !this.calOpen;
     }}>${m(y.calendar)}</button>
-                     ${this.canDelete() ? l`<button class="iconbtn" aria-label=${e("trash.open")} title=${e("trash.open")}
+                     ${this.canDelete() ? a`<button class="iconbtn" aria-label=${e("trash.open")} title=${e("trash.open")}
                        @click=${this.openTrash}>${m(y.delete)}</button>` : p}`}
           </div>
-          ${this.view === "feed" ? this.renderChips() : l`<div style="height:12px"></div>`}
+          ${this.view === "feed" ? this.renderChips() : a`<div style="height:12px"></div>`}
           <div class="divider"></div>
         </header>
         ${this.renderBanner()}
         <div class="body">
-          ${this.view === "trash" ? l`<vigie-trash class="feed" .api=${this.api} .sc=${this.sc} .t=${e} .lang=${this.uiLang}></vigie-trash>` : l`${this.renderFeed(t)}${this.split ? this.renderDetail() : p}`}
+          ${this.view === "trash" ? a`<vigie-trash class="feed" .api=${this.api} .sc=${this.sc} .t=${e} .lang=${this.uiLang}></vigie-trash>` : a`${this.renderFeed(t)}${this.split ? this.renderDetail() : p}`}
         </div>
-        ${this.calOpen && this.sc ? l`<div class="menu-catcher" @click=${() => {
+        ${this.calOpen && this.sc ? a`<div class="menu-catcher" @click=${() => {
       this.calOpen = !1;
     }}></div>
               <div class="calsheet" role="dialog" aria-label=${e("calendar")}>
@@ -2511,109 +2514,110 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
         ${this.renderMenu()}
         ${this.renderLightbox()}
         ${this.renderConfirm()}
-        ${this.toast ? l`<div class="toast" role="status">${this.toast.msg}
-              ${this.toast.action ? l`<button @click=${() => {
+        ${this.toast ? a`<div class="toast" role="status">${this.toast.msg}
+              ${this.toast.action ? a`<button @click=${() => {
       const o = this.toast?.action;
       this.toast = void 0, o?.run();
     }}>
                 ${this.toast.action.label}</button>` : p}</div>` : p}
-        ${this.pending && this.load === "ready" ? l`<button class="pill" @click=${this.showPending}>
+        ${this.pending && this.load === "ready" ? a`<button class="pill" @click=${this.showPending}>
               ${this.pending === 1 ? e("new_event") : e("new_events", { n: this.pending })}</button>` : p}
       </ha-card>`;
   }
   renderChips() {
-    if (!this.sc) return l`<div class="chips"></div>`;
+    if (!this.sc) return a`<div class="chips"></div>`;
     const e = this.t, t = this.sc.locations.filter((s) => !this.config.locations || this.config.locations.includes(s.key));
     let i = this.config.types ?? ie;
-    return this.config.show_motion === !1 && (i = i.filter((s) => s !== "motion")), l`<div class="chips" role="toolbar" aria-label=${e("filters.label")}>
-      ${t.map((s) => l`<button class="chip loc" aria-pressed=${this.filters.locations.includes(s.key)}
+    return this.config.show_motion === !1 && (i = i.filter((s) => s !== "motion")), a`<div class="chips" role="toolbar" aria-label=${e("filters.label")}>
+      ${t.map((s) => a`<button class="chip loc" aria-pressed=${this.filters.locations.includes(s.key)}
           @click=${() => this.toggleLocation(s.key)} @contextmenu=${(o) => this.only("location", s.key, o)}
           @pointerdown=${(o) => this.pressStart("location", s.key, o)}
           @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${gi(s.icon, 18)}${s.name}</button>`)}
       <span class="chipsep"></span>
-      ${i.map((s) => l`<button class="chip t-${s}" aria-pressed=${this.filters.types.includes(s)}
+      ${i.map((s) => a`<button class="chip t-${s}" aria-pressed=${this.filters.types.includes(s)}
           @click=${() => this.toggleType(s)} @contextmenu=${(o) => this.only("type", s, o)}
           @pointerdown=${(o) => this.pressStart("type", s, o)}
           @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${m(te[s], 18)}${e(`type.${s}`)}</button>`)}
     </div>
-    ${this.filters.day_to ? l`<div class="daybar"><span>${F(this.filters.day_to, N(this.tz), this.uiLang, e)}</span>
+    ${this.filters.day_to ? a`<div class="daybar"><span>${F(this.filters.day_to, N(this.tz), this.uiLang, e)}
+            ${this.load === "ready" && this.events[0]?.day !== this.filters.day_to ? a`<span class="daynote">${e("empty.day.title")}</span>` : p}</span>
           <button class="btn" @click=${this.backToLatest}>${m(y.chevronUp, 20)}${e("newer")}</button></div>` : p}`;
   }
   renderBanner() {
     const e = this.t;
     if (this.connLost)
-      return l`<div class="banner warn" role="status">${m(y.alert, 20)}${e("error.connection")}</div>`;
+      return a`<div class="banner warn" role="status">${m(y.alert, 20)}${e("error.connection")}</div>`;
     const t = this.sc?.index;
-    return t && t.phase === "scanning" ? l`<div class="banner" role="status"><span>${e("indexing", { p: t.progress })}</span>
+    return t && t.phase === "scanning" ? a`<div class="banner" role="status"><span>${e("indexing", { p: t.progress })}</span>
         <div class="bar"><div style="width:${t.progress}%"></div></div></div>` : p;
   }
   renderFeed(e) {
     const t = this.t;
     if (this.load === "error")
-      return l`<div class="feed"><div class="error-card" role="alert">${m(y.alert, 24)}
+      return a`<div class="feed"><div class="error-card" role="alert">${m(y.alert, 24)}
         <div><div class="etitle">${t(this.loadError === "error.integration_missing" ? "error.integration_missing" : "error.load")}</div>
-        ${this.loadError && this.loadError !== "error.integration_missing" ? l`<div class="esub">${t(this.loadError)}</div>` : p}
+        ${this.loadError && this.loadError !== "error.integration_missing" ? a`<div class="esub">${t(this.loadError)}</div>` : p}
         <button class="btn" style="margin-top:14px" @click=${() => this.reload()}>${m(y.refresh, 20)}${t("retry")}</button>
         </div></div></div>`;
     if (this.load !== "ready")
-      return l`<div class="feed" aria-busy="true">${this.showSkeleton ? this.renderSkeleton() : p}</div>`;
+      return a`<div class="feed" aria-busy="true">${this.showSkeleton ? this.renderSkeleton() : p}</div>`;
     if (!this.events.length) {
       const c = this.filters.locations.length || this.filters.types.length;
-      return l`<div class="feed"><div class="state"><div class="spine"></div>
-        ${c ? l`<h2>${t("empty.filters.title")}</h2>
-                 <button class="btn" @click=${this.resetFilters}>${t("filters.reset")}</button>` : l`<h2>${t("empty.none.title")}</h2><p>${t("empty.none.body")}</p>`}
+      return a`<div class="feed"><div class="state"><div class="spine"></div>
+        ${c ? a`<h2>${t("empty.filters.title")}</h2>
+                 <button class="btn" @click=${this.resetFilters}>${t("filters.reset")}</button>` : a`<h2>${t("empty.none.title")}</h2><p>${t("empty.none.body")}</p>`}
       </div></div>`;
     }
-    const { items: i, lastOfDay: s, offsets: o } = this.feedModel(), n = Math.min(this.range.first, i.length - 1), d = Math.min(this.range.last, i.length - 1), a = n <= d ? i.slice(n, d + 1) : [];
-    return l`<div class="feed" role="feed" aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
+    const { items: i, lastOfDay: s, offsets: o } = this.feedModel(), n = Math.min(this.range.first, i.length - 1), d = Math.min(this.range.last, i.length - 1), l = n <= d ? i.slice(n, d + 1) : [];
+    return a`<div class="feed" role="feed" aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
       <div class="spacer" style="height:${o[i.length]}px">
-        ${Rt(a, (c) => c.id, (c, v) => l`<div class="slot"
+        ${Rt(l, (c) => c.id, (c, v) => a`<div class="slot"
             style="transform:translateY(${o[n + v]}px)" data-key=${c.kind === "event" ? c.ev.key : p}>
-          ${c.kind === "day" ? l`<div class="dayhead" role="heading" aria-level="2">${F(c.day, e, this.uiLang, t)}</div>` : this.renderEvent(c.ev, s.has(c.ev.key))}</div>`)}
+          ${c.kind === "day" ? a`<div class="dayhead" role="heading" aria-level="2">${F(c.day, e, this.uiLang, t)}</div>` : this.renderEvent(c.ev, s.has(c.ev.key))}</div>`)}
       </div>
     </div>`;
   }
   renderSkeleton() {
-    return l`${[0, 1, 2, 3].map(() => l`<div class="ev skeleton shimmer" aria-hidden="true">
+    return a`${[0, 1, 2, 3].map(() => a`<div class="ev skeleton shimmer" aria-hidden="true">
       <div class="badges"><span class="badge"></span></div>
       <div class="head"><div class="titles"><div class="bone" style="width:120px"></div>
         <div class="bone" style="width:160px;margin-top:10px"></div></div></div>
       <div class="thumbs"><div class="thumb"></div></div></div>`)}`;
   }
   renderEvent(e, t) {
-    const i = this.t, s = !this.split && this.expanded === e.key, o = this.split && this.selected === e.key, d = 33 + (e.types.length - 1) * 21 + 4, a = ee(e.types, i), c = (this.selected ?? this.events[0]?.key) === e.key, v = this.feedModel().evPos.get(e.key) ?? 0;
-    return l`<div class="ev ${s ? "expanded" : ""} ${o ? "selected" : ""} ${e.thumbs.length ? "" : "bare"}
+    const i = this.t, s = !this.split && this.expanded === e.key, o = this.split && this.selected === e.key, d = 33 + (e.types.length - 1) * 21 + 4, l = ee(e.types, i), c = (this.selected ?? this.events[0]?.key) === e.key, v = this.feedModel().evPos.get(e.key) ?? 0;
+    return a`<div class="ev ${s ? "expanded" : ""} ${o ? "selected" : ""} ${e.thumbs.length ? "" : "bare"}
         ${this.menu?.key === e.key ? "menuopen" : ""}
         ${t ? "last" : ""} ${this.fresh.has(e.key) ? "fresh" : ""}"
         role="article" tabindex=${c ? 0 : -1} aria-posinset=${v} aria-setsize=${this.hasMore ? -1 : this.events.length}
-        aria-label="${a}, ${F(e.day, N(this.tz), this.uiLang, i)}, ${e.time}, ${this.locName(e.location)}"
+        aria-label="${l}, ${F(e.day, N(this.tz), this.uiLang, i)}, ${e.time}, ${this.locName(e.location)}"
         @focus=${(h) => {
       h.target === h.currentTarget && this.selected !== e.key && (this.selected = e.key);
     }}
         data-key=${e.key}>
       <div class="spine" style="--spine-top:${d}px"></div>
-      <div class="badges">${e.types.map((h) => l`<span class="badge t-${h}">${m(te[h], 19)}</span>`)}</div>
+      <div class="badges">${e.types.map((h) => a`<span class="badge t-${h}">${m(te[h], 19)}</span>`)}</div>
       <div class="head">
         <div class="titles" @click=${() => this.toggle(e)}>
-          <p class="etitle">${a}</p>
+          <p class="etitle">${l}</p>
           <div class="esub">${e.time} • ${this.locName(e.location)}</div>
         </div>
         <div class="actions">
-          ${!this.split && e.has_clip ? l`<button class="iconbtn" aria-expanded=${s} aria-label=${i(s ? "collapse" : "expand")}
+          ${!this.split && e.has_clip ? a`<button class="iconbtn chev" aria-expanded=${s} aria-label=${i(s ? "collapse" : "expand")}
                 @click=${() => this.toggle(e)}>${m(s ? y.chevronUp : y.chevronDown)}</button>` : p}
-          ${this.canDownload(e) || this.canDelete() ? l`<button class="iconbtn" aria-label=${i("more")} aria-haspopup="menu"
+          ${this.canDownload(e) || this.canDelete() ? a`<button class="iconbtn" aria-label=${i("more")} aria-haspopup="menu"
                 aria-expanded=${this.menu?.key === e.key} @click=${(h) => this.openMenu(e, h)}>${m(y.dots)}</button>` : p}
         </div>
       </div>
-      ${s ? l`<div class="player-wrap">${this.renderPlayer(e, !1)}</div>` : p}
+      ${s ? a`<div class="player-wrap">${this.renderPlayer(e, !1)}</div>` : p}
       ${this.renderThumbs(e)}
-      ${s ? l`<div class="spine-tail"></div>` : p}
+      ${s ? a`<div class="spine-tail"></div>` : p}
     </div>`;
   }
   renderPlayer(e, t, i = 640) {
-    if (!e.has_clip) return l`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
+    if (!e.has_clip) return a`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
     const s = e.thumbs[0] ? this.thumbSrc(e.thumbs[0].src, i) : "";
-    return l`<vigie-player .ev=${e} .api=${this.api} .diag=${this.diag} .t=${this.t}
+    return a`<vigie-player .ev=${e} .api=${this.api} .diag=${this.diag} .t=${this.t}
       poster=${s} ?autoplay=${t} autoplayDelay="350"></vigie-player>`;
   }
   async download(e) {
@@ -2635,7 +2639,7 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
     }, i);
   }
   renderThumbs(e) {
-    return e.thumbs.length ? l`<div class="thumbs ${e.thumbs.length > 3 ? "scroll" : ""}">${e.thumbs.map((t) => l`<div class="thumb">
+    return e.thumbs.length ? a`<div class="thumbs ${e.thumbs.length > 3 ? "scroll" : ""}">${e.thumbs.map((t) => a`<div class="thumb">
         <img src=${this.thumbSrc(t.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
           @error=${(i) => this.onThumbError(i)} /></div>`)}</div>` : p;
   }
@@ -2646,35 +2650,35 @@ const Pi = "0.1.0", Ri = 720, Oi = 150, Ui = 320, xe = class xe extends E {
   /** Desktop/tablet right pane (SPEC §6.3). */
   renderDetail() {
     const e = this.t, t = this.events.find((s) => s.key === this.selected);
-    if (!t) return l`<div class="detail"><div class="placeholder">${e("detail.empty")}</div></div>`;
+    if (!t) return a`<div class="detail"><div class="placeholder">${e("detail.empty")}</div></div>`;
     const i = N(this.tz);
-    return l`<section class="detail" aria-label=${ee(t.types, e)}>
+    return a`<section class="detail" aria-label=${ee(t.types, e)}>
       ${this.renderPlayer(t, !0, 1280)}
       <div class="head" style="margin-top:18px">
-        <div class="badges">${t.types.map((s) => l`<span class="badge t-${s}">${m(te[s], 19)}</span>`)}</div>
+        <div class="badges">${t.types.map((s) => a`<span class="badge t-${s}">${m(te[s], 19)}</span>`)}</div>
         <div class="titles">
           <p class="etitle">${ee(t.types, e)}</p>
           <div class="esub">${F(t.day, i, this.uiLang, e)} • ${t.time} • ${this.locName(t.location)}</div>
         </div>
       </div>
-      ${t.thumbs.length > (t.thumbs[0]?.kind === "poster" ? 1 : 0) ? l`<div class="stills">${t.thumbs.filter((s) => s.kind === "still").map((s, o) => l`
+      ${t.thumbs.length > (t.thumbs[0]?.kind === "poster" ? 1 : 0) ? a`<div class="stills">${t.thumbs.filter((s) => s.kind === "still").map((s, o) => a`
             <button class="thumb" aria-label="${o + 1} / ${t.thumbs.length}" @click=${() => {
       this.lightbox = { key: t.key, i: o };
     }}>
               <img src=${this.thumbSrc(s.src)} alt="" loading="lazy" decoding="async" width="120" height="120" /></button>`)}</div>` : p}
       <div class="buttons">
-        ${t.has_clip ? l`<button class="btn" @click=${() => this.download(t.key)}>${m(y.download, 20)}${e("download")}</button>` : p}
-        ${this.canDelete() ? l`<button class="btn danger" @click=${() => this.askDelete(t.key)}>${m(y.delete, 20)}${e("delete")}</button>` : p}
+        ${t.has_clip ? a`<button class="btn" @click=${() => this.download(t.key)}>${m(y.download, 20)}${e("download")}</button>` : p}
+        ${this.canDelete() ? a`<button class="btn danger" @click=${() => this.askDelete(t.key)}>${m(y.delete, 20)}${e("delete")}</button>` : p}
       </div>
     </section>`;
   }
   renderLightbox() {
     const e = this.lightbox, t = this.events.find((i) => i.key === e?.key);
-    return !e || !t?.thumbs[e.i] ? p : l`<div class="scrim lightbox" role="dialog" aria-modal="true" @click=${() => {
+    return !e || !t?.thumbs[e.i] ? p : a`<div class="scrim lightbox" role="dialog" aria-modal="true" @click=${() => {
       this.lightbox = void 0;
     }}>
       <img src=${this.thumbSrc(t.thumbs[e.i].src, 1280)} alt="" />
-      ${t.thumbs.length > 1 ? l`
+      ${t.thumbs.length > 1 ? a`
         <button class="iconbtn lb-prev" aria-label="‹" @click=${(i) => {
       i.stopPropagation(), this.stepLightbox(-1);
     }}>${m(y.chevronLeft)}</button>
