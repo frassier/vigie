@@ -1,0 +1,408 @@
+"""Cache (SPEC §4.6): still thumbnails, clip posters, lossless remuxed copies, LRU cap.
+
+Everything is written under the configured cache folder only, via *.tmp + atomic rename.
+On-demand requests always beat the background backfill: the backfill runs one job at a time
+and waits while any request is in flight.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+import shutil
+import time
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import HomeAssistant
+
+if TYPE_CHECKING:
+    from .store import Store
+
+_LOGGER = logging.getLogger(__name__)
+
+WIDTHS = (160, 320, 640, 1280)
+POSTER_BASE = 960  # width ffmpeg renders posters at; smaller sizes are derived
+REMUX_WAIT = 15.0
+REMUX_RECENT_DAYS = 30
+TOUCH_FLUSH = 60.0
+JPEG_QUALITY = 72
+
+
+def snap_width(width: str | int | None) -> int | None:
+    try:
+        w = int(width)  # type: ignore[arg-type]
+    except TypeError, ValueError:
+        return None
+    for s in WIDTHS:
+        if w <= s:
+            return s
+    return WIDTHS[-1]
+
+
+def _resize_jpeg(src: str, dst: str, width: int) -> int:
+    """Pillow downscale (blocking). Returns bytes written."""
+    from PIL import Image, ImageOps
+
+    with Image.open(src) as im:
+        im.draft("RGB", (width, width * 4))  # fast JPEG decode at reduced scale
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        if im.width > width:
+            im.thumbnail((width, width * 4), Image.Resampling.LANCZOS)
+        tmp = dst + ".tmp"
+        im.save(tmp, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
+    os.replace(tmp, dst)
+    return os.path.getsize(dst)
+
+
+def _remove(path: str) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(path)
+
+
+def _inside(root: str, path: str) -> bool:
+    r = os.path.realpath(root)
+    p = os.path.realpath(path)
+    return p.startswith(r + os.sep)
+
+
+class MediaCache:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        store: Store,
+        media_dir: str,
+        cache_dir: str,
+        cap_gb: int,
+        ffmpeg: str = "ffmpeg",
+        on_error: Callable[[str, str], None] | None = None,
+    ) -> None:
+        self.hass = hass
+        self.store = store
+        self.media_dir = media_dir
+        self.root = cache_dir
+        self.cap = cap_gb * 1024**3
+        self.ffmpeg = ffmpeg
+        self.dirs = {k: os.path.join(cache_dir, k) for k in ("thumbs", "posters", "remux")}
+        self.enabled = False
+        self._on_error = on_error or (lambda where, msg: None)
+        self._inflight: dict[tuple[int, str], asyncio.Future] = {}
+        self._requests = 0
+        self._idle = asyncio.Event()
+        self._idle.set()
+        self._req_sem = asyncio.Semaphore(2)
+        self._touch: dict[tuple[int, str], int] = {}
+        self._touch_handle: asyncio.TimerHandle | None = None
+        self._wake = asyncio.Event()
+        self._nice = shutil.which("nice")
+        self.stats: dict[str, Any] = {"cache_bytes": 0, "posters_pending": 0, "remux_pending": 0}
+        self._failed: set[tuple[int, str]] = set()  # don't retry broken files every request
+
+    # ------------------------------------------------------------------ lifecycle
+    async def async_start(self) -> bool:
+        def prepare() -> None:
+            for d in self.dirs.values():
+                os.makedirs(d, exist_ok=True)
+            probe = os.path.join(self.root, ".write-test")
+            with open(probe, "w") as fh:
+                fh.write("ok")
+            os.remove(probe)
+
+        try:
+            await self.hass.async_add_executor_job(prepare)
+        except OSError as err:
+            self.enabled = False
+            self._on_error("cache", f"cache folder not writable: {err.strerror}")
+            _LOGGER.warning("Vigie cache disabled (%s): thumbnails fall back to originals", err)
+            return False
+        self.enabled = True
+        self.stats["cache_bytes"] = await self.store.call("cache_total")
+        return True
+
+    async def async_stop(self) -> None:
+        if self._touch_handle:
+            self._touch_handle.cancel()
+            self._touch_handle = None
+        await self._flush_touch()
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    # ------------------------------------------------------------------ request side
+    async def _once(
+        self, key: tuple[int, str], make: Callable[[], Awaitable[str | None]]
+    ) -> str | None:
+        """Run `make` once per key even with concurrent requests; count as a foreground request."""
+        if key in self._failed:
+            return None
+        if fut := self._inflight.get(key):
+            return await asyncio.shield(fut)
+        fut = self.hass.loop.create_future()
+        self._inflight[key] = fut
+        self._requests += 1
+        self._idle.clear()
+        try:
+            async with self._req_sem:
+                res = await make()
+            fut.set_result(res)
+            return res
+        except Exception as err:
+            self._failed.add(key)
+            _LOGGER.warning("cache %s failed: %s", key[1], err)
+            self._on_error("cache", f"{key[1]}: {err}")
+            fut.set_result(None)
+            return None
+        finally:
+            self._inflight.pop(key, None)
+            self._requests -= 1
+            if self._requests == 0:
+                self._idle.set()
+
+    async def _existing(self, fid: int, variant: str) -> str | None:
+        row = await self.store.call("cache_get", fid, variant)
+        if row is None:
+            return None
+        st = await self.hass.async_add_executor_job(_stat_size, row["path"])
+        if not st:
+            await self.store.call("cache_drop", [(fid, variant)])
+            return None
+        self._mark_used(fid, variant)
+        return row["path"]
+
+    async def async_still_thumb(self, f: dict, path: str, width: Any) -> str | None:
+        w = snap_width(width)
+        if not self.enabled or w is None:
+            return None
+        variant = f"t{w}"
+        if hit := await self._existing(f["id"], variant):
+            return hit
+        out = os.path.join(self.dirs["thumbs"], f"{f['id']}-{w}.jpg")
+
+        async def make() -> str:
+            size = await self.hass.async_add_executor_job(_resize_jpeg, path, out, w)
+            await self._record(f["id"], variant, out, size)
+            return out
+
+        return await self._once((f["id"], variant), make)
+
+    async def async_poster(self, f: dict, path: str, width: Any) -> str | None:
+        if not self.enabled:
+            return None
+        w = snap_width(width) or 640
+        base = await self._poster_base(f, path)
+        if base is None or w >= POSTER_BASE:
+            return base
+        variant = f"p{w}"
+        if hit := await self._existing(f["id"], variant):
+            return hit
+        out = os.path.join(self.dirs["posters"], f"{f['id']}-{w}.jpg")
+
+        async def make() -> str:
+            size = await self.hass.async_add_executor_job(_resize_jpeg, base, out, w)
+            await self._record(f["id"], variant, out, size)
+            return out
+
+        return await self._once((f["id"], variant), make)
+
+    async def _poster_base(self, f: dict, path: str) -> str | None:
+        variant = f"p{POSTER_BASE}"
+        if hit := await self._existing(f["id"], variant):
+            return hit
+        return await self._once((f["id"], variant), lambda: self._render_poster(f, path))
+
+    async def _render_poster(self, f: dict, path: str) -> str:
+        out = os.path.join(self.dirs["posters"], f"{f['id']}-{POSTER_BASE}.jpg")
+        seek = "1" if (f.get("duration") or 0) >= 1.5 else "0"
+        await self._ffmpeg(
+            [
+                "-ss",
+                seek,
+                "-i",
+                path,
+                "-frames:v",
+                "1",
+                "-an",
+                "-vf",
+                f"scale='min({POSTER_BASE},iw)':-2",
+                "-q:v",
+                "5",
+                "-update",
+                "1",
+            ],
+            out,
+            fmt="image2",  # the *.tmp name hides the format from ffmpeg
+        )
+        size = await self.hass.async_add_executor_job(os.path.getsize, out)
+        await self._record(f["id"], f"p{POSTER_BASE}", out, size)
+        return out
+
+    async def async_playable(self, f: dict, path: str, user_agent: str = "") -> str | None:
+        """A streamable copy if the original needs one (SPEC §4.6), else None (serve original).
+
+        hev1 is unplayable on Apple devices: remux now (bounded wait). moov-at-end only costs
+        a round trip: serve the original and let the background job remux it.
+        """
+        if not self.enabled:
+            return None
+        needs_tag = f.get("codec_tag") == "hev1"
+        needs_fs = f.get("moov_first") == 0
+        if not (needs_tag or needs_fs):
+            return None
+        if hit := await self._existing(f["id"], "remux"):
+            return hit
+        if not needs_tag:
+            self.wake()
+            return None
+        try:
+            async with asyncio.timeout(REMUX_WAIT):
+                return await self._once((f["id"], "remux"), lambda: self._remux(f, path))
+        except TimeoutError:
+            return None
+
+    async def _remux(self, f: dict, path: str) -> str:
+        out = os.path.join(self.dirs["remux"], f"{f['id']}.mp4")
+        args = ["-i", path, "-map", "0", "-c", "copy", "-movflags", "+faststart"]
+        if f.get("codec") == "hevc":
+            args += ["-tag:v", "hvc1"]
+        await self._ffmpeg(args, out, fmt="mp4")
+        size = await self.hass.async_add_executor_job(os.path.getsize, out)
+        await self._record(f["id"], "remux", out, size)
+        return out
+
+    async def _ffmpeg(self, args: list[str], out: str, fmt: str | None = None) -> None:
+        tmp = out + ".tmp"
+        cmd = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *args]
+        if fmt:
+            cmd += ["-f", fmt]
+        cmd.append(tmp)
+        if self._nice:
+            cmd = [self._nice, "-n", "10", *cmd]
+        proc = await asyncio.create_subprocess_exec(
+            *cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+        )
+        try:
+            _, err = await asyncio.wait_for(proc.communicate(), 120)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            await self.hass.async_add_executor_job(_remove, tmp)
+            raise RuntimeError("ffmpeg timed out") from None
+        if proc.returncode != 0 or not await self.hass.async_add_executor_job(_stat_size, tmp):
+            await self.hass.async_add_executor_job(_remove, tmp)
+            raise RuntimeError(f"ffmpeg failed: {err.decode(errors='replace').strip()[-200:]}")
+        await self.hass.async_add_executor_job(os.replace, tmp, out)
+
+    # ------------------------------------------------------------------ bookkeeping
+    async def _record(self, fid: int, variant: str, path: str, size: int) -> None:
+        await self.store.call("cache_put", fid, variant, path, size)
+        self.stats["cache_bytes"] += size
+        if self.stats["cache_bytes"] > self.cap:
+            await self.async_evict()
+
+    def _mark_used(self, fid: int, variant: str) -> None:
+        self._touch[(fid, variant)] = int(time.time())
+        if self._touch_handle is None:
+            self._touch_handle = self.hass.loop.call_later(
+                TOUCH_FLUSH, lambda: self.hass.async_create_task(self._flush_touch())
+            )
+
+    async def _flush_touch(self) -> None:
+        self._touch_handle = None
+        if self._touch and self.store.db is not None:
+            items = [(fid, v, t) for (fid, v), t in self._touch.items()]
+            self._touch.clear()
+            await self.store.call("cache_touch", items)
+
+    async def async_evict(self) -> int:
+        """Delete least recently used cache files until under the cap. Returns bytes freed."""
+        await self._flush_touch()
+        total = await self.store.call("cache_total")
+        freed = 0
+        while total - freed > self.cap * 0.9:
+            rows = await self.store.call("cache_oldest", 200)
+            if not rows:
+                break
+            safe = [r for r in rows if _inside(self.root, r["path"])]
+
+            def delete(rows=safe) -> None:
+                for r in rows:
+                    _remove(r["path"])
+
+            await self.hass.async_add_executor_job(delete)
+            await self.store.call("cache_drop", [(r["file_id"], r["variant"]) for r in rows])
+            freed += sum(r["bytes"] for r in rows)
+        self.stats["cache_bytes"] = total - freed
+        return freed
+
+    async def async_forget_files(self, fids: list[int]) -> None:
+        """Drop cache entries of files that left the index (trash/purge/gone)."""
+        rows = await self.store.call("cache_rows_for_files", fids)
+        safe = [r for r in rows if _inside(self.root, r["path"])]
+
+        def delete() -> None:
+            for r in safe:
+                _remove(r["path"])
+
+        await self.hass.async_add_executor_job(delete)
+        await self.store.call("cache_drop", [(r["file_id"], r["variant"]) for r in rows])
+
+    # ------------------------------------------------------------------ background backfill
+    async def async_backfill(
+        self, enabled: Callable[[], bool], tz_now: Callable[[], float]
+    ) -> None:
+        """Posters for events without stills, then remuxes for recent clips. One job at a time."""
+        while True:
+            if not enabled() or not self.enabled:
+                return
+            did = await self._backfill_round(tz_now())
+            if not did:
+                self._wake.clear()
+                with contextlib.suppress(TimeoutError):
+                    async with asyncio.timeout(600):
+                        await self._wake.wait()
+
+    async def _backfill_round(self, now: float) -> bool:
+        since = int(now - REMUX_RECENT_DAYS * 86400)
+        self.stats["posters_pending"] = await self.store.call(
+            "count_pending_posters", f"p{POSTER_BASE}"
+        )
+        self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
+        jobs: list[Callable[[], Awaitable[Any]]] = []
+        for f in await self.store.call("pending_posters", f"p{POSTER_BASE}", 20):
+            path = os.path.join(self.media_dir, f["name"])
+            jobs.append(
+                lambda f=f, path=path: self._bg(f, "p960", lambda: self._render_poster(f, path))
+            )
+        if not jobs:
+            for f in await self.store.call("pending_remux", since, 10):
+                full = await self.store.call("file_by_id", f["id"])
+                path = os.path.join(self.media_dir, f["name"])
+                jobs.append(
+                    lambda full=full, path=path: self._bg(
+                        full, "remux", lambda: self._remux(full, path)
+                    )
+                )
+        for job in jobs:
+            await self._idle.wait()  # requests first
+            await job()
+            await asyncio.sleep(0.05)
+        return bool(jobs)
+
+    async def _bg(self, f: dict, variant: str, make: Callable[[], Awaitable[str]]) -> None:
+        key = (f["id"], variant)
+        if key in self._failed or key in self._inflight:
+            return
+        try:
+            await make()
+        except Exception as err:
+            self._failed.add(key)
+            _LOGGER.debug("background %s failed for file %s: %s", variant, f["id"], err)
+
+
+def _stat_size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0

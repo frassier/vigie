@@ -57,7 +57,11 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   Done when: tests cover each command's results, filters, keyset pagination (no gaps or duplicates while new events arrive), days, subscriptions, the permission matrix (admin / user / unauthenticated) and schema limits; P6 numbers logged.
 - [x] **1.5 Media views.** Clip, download, still, poster. (Poster rendering is in 1.6. aiohttp honors only the date form of If-Range, which is harmless for immutable files. The spike code is removed; the e2e playback test runs on the real views.)
   Done when: Range tests pass (0-1, open-ended, suffix, invalid → 416, If-Range); download sends Content-Disposition; traversal and unknown ids → 404; expired → 401; responses never come from outside the configured folders.
-- [ ] **1.6 Cache.** Posters, still thumbs, remux, LRU cap, backfills with priority.
+- [x] **1.6 Cache.** Posters, still thumbs, remux, LRU cap, backfills with priority.
+  - Thumbnails: 320 px ≤ 25 KB.
+  - Posters: 512² HEVC in < 1.5 s.
+  - `hev1` is remuxed to `hvc1` + faststart on first play; moov-last is served at once and remuxed in the background.
+  - Eviction stays inside the cache folder; an unwritable cache falls back to originals; a failed poster isn't retried.
   Done when: a poster is generated on the first request in < 1.5 s at 512² HEVC; 320 px thumbs are ≤ 25 KB; the backfill yields to on-demand requests (test); remux produces `hvc1` + moov-first; the cap evicts by `last_used` and never deletes files outside the cache table.
 - [ ] **1.7 Trash.** Delete, restore, purge, journal, startup checks, repair issue.
   Done when: P16 safety tests pass (file system spy shows no other writes to `sorted/`; a cross-device copy failure keeps the source; a restore name clash moves nothing; purge ignores unknown files and skips when the clock is wrong); non-admins are refused.

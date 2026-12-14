@@ -557,6 +557,95 @@ class VigieDB:
         ).fetchone()
         return {"days": days, "first_day": lo, "last_day": hi}
 
+    # ------------------------------------------------------------------ cache table (SPEC §4.6)
+    def cache_get(self, fid: int, variant: str) -> dict | None:
+        r = self.conn.execute(
+            "SELECT * FROM cache WHERE file_id=? AND variant=?", (fid, variant)
+        ).fetchone()
+        return dict(r) if r else None
+
+    def cache_put(self, fid: int, variant: str, path: str, size: int) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO cache(file_id, variant, path, bytes, last_used)"
+            " VALUES(?,?,?,?,?)",
+            (fid, variant, path, size, int(time.time())),
+        )
+
+    def cache_touch(self, items: list[tuple[int, str, int]]) -> None:
+        self.conn.executemany(
+            "UPDATE cache SET last_used=? WHERE file_id=? AND variant=?",
+            [(t, fid, v) for fid, v, t in items],
+        )
+
+    def cache_drop(self, items: list[tuple[int, str]]) -> None:
+        self.conn.executemany("DELETE FROM cache WHERE file_id=? AND variant=?", items)
+
+    def cache_total(self) -> int:
+        return self.conn.execute("SELECT COALESCE(SUM(bytes), 0) FROM cache").fetchone()[0]
+
+    def cache_oldest(self, limit: int) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT file_id, variant, path, bytes FROM cache ORDER BY last_used, file_id LIMIT ?",
+                (limit,),
+            )
+        ]
+
+    def cache_rows_for_files(self, fids: list[int]) -> list[dict]:
+        if not fids:
+            return []
+        q = ",".join("?" * len(fids))
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT file_id, variant, path FROM cache WHERE file_id IN ({q})", fids
+            )
+        ]
+
+    def pending_posters(self, variant: str, limit: int) -> list[dict]:
+        """Newest clips of events without stills that have no poster yet."""
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT f.id, f.name, f.duration FROM events e JOIN files f ON f.id = e.clip_id"
+                " WHERE e.state='active' AND e.still_count=0 AND f.state='active' AND f.probed=1"
+                " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=f.id AND c.variant=?)"
+                " ORDER BY e.ts DESC LIMIT ?",
+                (variant, limit),
+            )
+        ]
+
+    def count_pending_posters(self, variant: str) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM events e JOIN files f ON f.id = e.clip_id"
+            " WHERE e.state='active' AND e.still_count=0 AND f.state='active'"
+            " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=f.id AND c.variant=?)",
+            (variant,),
+        ).fetchone()[0]
+
+    def pending_remux(self, since_ts: int, limit: int) -> list[dict]:
+        """Recent clips that need a streamable copy (hev1 tag or moov at the end) and lack one."""
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT id, name, codec_tag, moov_first FROM files WHERE kind='clip'"
+                " AND state='active' AND probed=1 AND ts >= ?"
+                " AND (codec_tag='hev1' OR moov_first=0)"
+                " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=files.id AND c.variant='remux')"
+                " ORDER BY ts DESC LIMIT ?",
+                (since_ts, limit),
+            )
+        ]
+
+    def count_pending_remux(self, since_ts: int) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM files WHERE kind='clip' AND state='active' AND probed=1"
+            " AND ts >= ? AND (codec_tag='hev1' OR moov_first=0)"
+            " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=files.id AND c.variant='remux')",
+            (since_ts,),
+        ).fetchone()[0]
+
     # ------------------------------------------------------------------ stats
     def stats(self) -> dict:
         c = self.conn

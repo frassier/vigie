@@ -18,6 +18,7 @@ from custom_components.vigie.const import (
     DEFAULT_LOCATIONS,
     DEFAULT_OPTIONS,
     DOMAIN,
+    OPT_BACKGROUND_JOBS,
 )
 
 POOL = Path("/media/.vigie-testpool")
@@ -70,7 +71,8 @@ def entry(hass, media, tmp_path) -> MockConfigEntry:
             CONF_CAMERAS: dict(DEFAULT_CAMERAS),
             CONF_LOCATIONS: dict(DEFAULT_LOCATIONS),
         },
-        options=dict(DEFAULT_OPTIONS),
+        # The backfill loop waits for work for minutes: tests drive it explicitly instead.
+        options={**DEFAULT_OPTIONS, OPT_BACKGROUND_JOBS: False},
     )
     e.add_to_hass(hass)
     return e

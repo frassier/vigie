@@ -12,11 +12,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .cache import MediaCache
 from .const import (
     CONF_CACHE_DIR,
     CONF_CAMERAS,
@@ -85,6 +86,7 @@ class VigieRuntime:
     tz: tzinfo
     store: Store
     indexer: Indexer
+    cache: MediaCache | None = None
     watch_mode: str = "none"
     errors: list[dict] = field(default_factory=list)  # last 20, for diagnostics
 
@@ -155,6 +157,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     runtime = VigieRuntime(settings=settings, tz=tz, store=store, indexer=indexer)
     entry.runtime_data = runtime
 
+    ffmpeg_bin = "ffmpeg"
+    if "ffmpeg" in hass.config.components:
+        from homeassistant.components.ffmpeg import get_ffmpeg_manager
+
+        ffmpeg_bin = get_ffmpeg_manager(hass).binary
+    cache = MediaCache(
+        hass,
+        store,
+        settings.media_dir,
+        settings.cache_dir,
+        settings.cache_cap_gb,
+        ffmpeg_bin,
+        on_error=runtime.record_error,
+    )
+    runtime.cache = cache
+    await cache.async_start()
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     runtime.watch_mode = await hass.async_add_executor_job(
@@ -164,8 +183,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     async def _initial() -> None:
         await indexer.async_full_scan(initial=True)
         await indexer.async_probe_pass()
+        cache.wake()
 
     entry.async_create_background_task(hass, _initial(), "vigie initial scan")
+
+    if settings.background_jobs and cache.enabled:
+        entry.async_create_background_task(
+            hass,
+            cache.async_backfill(lambda: True, time.time),
+            "vigie cache backfill",
+        )
+
+        @callback
+        def _wake_cache(ch: Changes) -> None:
+            if ch.added:
+                cache.wake()
+
+        entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_cache))
 
     async def _reconcile(_now) -> None:
         await indexer.async_full_scan()
@@ -191,6 +225,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bo
     if ok:
         rt = entry.runtime_data
         await rt.indexer.async_stop()
+        if rt.cache:
+            await rt.cache.async_stop()
         await rt.store.async_close()
     return ok
 
