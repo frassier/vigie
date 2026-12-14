@@ -7,7 +7,7 @@ import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./calendar";
-import { loadFilters, saveFilters, writeHash } from "./filters";
+import { encodeFilters, loadFilters, saveFilters, writeHash } from "./filters";
 import "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
@@ -97,6 +97,8 @@ export class VigieCard extends LitElement {
       throw new Error("page_size: 10-200");
     }
     const changed = JSON.stringify(this.config) !== JSON.stringify(config);
+    if (!!config.debug !== !!this.config.debug && this.isConnected) this.setDebug(!!config.debug);
+    else if (config.debug) this.debugOpen = true;
     this.config = config;
     const df = config.default_filters ?? {};
     this.filters = { locations: [...(df.locations ?? [])], types: [...(df.types ?? [])] };
@@ -267,6 +269,101 @@ export class VigieCard extends LitElement {
     else if (tries > 0) requestAnimationFrame(() => void this.focusSelected(tries - 1));
   }
 
+  // ------------------------------------------------------------------ debug overlay (SPEC §6.10)
+  @state() private debugOpen = false;
+  @state() private status?: Record<string, unknown>;
+  private taps: number[] = [];
+  private statusTimer?: number;
+  private diagUnsub?: () => void;
+
+  /** 5 taps on the title within 3 s opens the overlay (for reports from a phone). */
+  private onTitleTap() {
+    const now = Date.now();
+    this.taps = [...this.taps.filter((t) => now - t < 3000), now];
+    if (this.taps.length >= 5) {
+      this.taps = [];
+      this.setDebug(!this.debugOpen);
+    }
+  }
+
+  private setDebug(open: boolean) {
+    this.debugOpen = open;
+    window.clearInterval(this.statusTimer);
+    this.diagUnsub?.();
+    this.diagUnsub = undefined;
+    if (!open) return;
+    const poll = async () => {
+      try {
+        this.status = await this.api.call<Record<string, unknown>>({ type: "vigie/status" });
+      } catch (err) {
+        this.diag.error("status", err);
+      }
+    };
+    void poll();
+    this.statusTimer = window.setInterval(poll, 5000);
+    this.diagUnsub = this.diag.onChange(() => this.requestUpdate()) as unknown as () => void;
+  }
+
+  private reportText() {
+    const idx = (this.status?.index ?? {}) as Record<string, unknown>;
+    return this.diag.report({
+      card: VERSION,
+      backend: this.sc?.version ?? "?",
+      layout: this.split ? "split" : "phone",
+      width: this.width,
+      language: this.uiLang,
+      theme: this.config.theme ?? "netatmo",
+      events_loaded: this.events.length,
+      filters: encodeFilters(this.filters) || "none",
+      index: { phase: idx.phase, progress: idx.progress, files: idx.files_indexed, timings: idx.timings },
+      stats: this.status?.stats ?? {},
+      watch_mode: this.status?.watch_mode ?? "?",
+      backend_errors: this.status?.errors ?? [],
+    });
+  }
+
+  private async copyReport() {
+    const text = this.reportText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // older WebViews: select a textarea and copy
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      this.renderRoot.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    this.showToast(this.t("debug.copied"), undefined, 2500);
+  }
+
+  private renderDebug() {
+    if (!this.debugOpen) return nothing;
+    const d = this.diag;
+    const time = (ms: number) => new Date(ms).toISOString().slice(11, 19);
+    const idx = (this.status?.index ?? {}) as Record<string, unknown>;
+    return html`<aside class="debug" aria-label=${this.t("debug.title")}>
+      <div class="dbg-head"><strong>${this.t("debug.title")}</strong>
+        <button class="btn" @click=${() => void this.copyReport()}>${icon(I.copy, 18)}${this.t("debug.copy")}</button>
+        <button class="iconbtn" aria-label="×" @click=${() => this.setDebug(false)}>${icon(I.close)}</button></div>
+      <dl>
+        <dt>versions</dt><dd>card ${VERSION} · backend ${this.sc?.version ?? "?"}</dd>
+        <dt>layout</dt><dd>${this.split ? "split" : "phone"} · ${this.width}px · ${this.uiLang}</dd>
+        <dt>timings</dt><dd>${Object.entries(d.marks).map(([k, v]) => `${k} ${v}ms`).join(" · ")}</dd>
+        <dt>index</dt><dd>${idx.phase ?? "?"} ${idx.progress ?? ""}% · ${this.status?.watch_mode ?? ""}</dd>
+        <dt>hevc</dt><dd>${d.hevc ?? "—"}</dd>
+      </dl>
+      <h3>API</h3>
+      <ol class="dbg-list">${[...d.calls].reverse().map((c) => html`<li class=${c.ok ? "" : "bad"}>
+        ${time(c.at)} ${c.type} ${c.ms}ms ${c.bytes}B ${c.ok ? "" : `ERR ${c.code ?? ""}`}</li>`)}</ol>
+      ${d.errors.length ? html`<h3>Errors</h3><ol class="dbg-list">${[...d.errors].reverse().map((e) =>
+        html`<li class="bad">${time(e.at)} [${e.where}] ${e.msg}</li>`)}</ol>` : nothing}
+      ${d.video.length ? html`<h3>Video</h3><ol class="dbg-list">${[...d.video].reverse().map((v) =>
+        html`<li>${time(v.at)} ${v.ev} ${v.detail ?? ""}</li>`)}</ol>` : nothing}
+    </aside>`;
+  }
+
   // ------------------------------------------------------------------ lightbox (detail stills)
   @state() private lightbox?: { key: string; i: number };
 
@@ -418,6 +515,8 @@ export class VigieCard extends LitElement {
     this.feedRO?.disconnect();
     this.rowRO?.disconnect();
     this.observedFeed = undefined;
+    window.clearInterval(this.statusTimer);
+    this.diagUnsub?.();
     void this.unsub?.().catch(() => undefined);
     this.unsub = undefined;
     this.started = false;
@@ -470,6 +569,7 @@ export class VigieCard extends LitElement {
     const conn = this.hass?.connection as unknown as EventTarget & { addEventListener?: EventTarget["addEventListener"] };
     conn?.addEventListener?.("disconnected", () => { this.connLost = true; });
     conn?.addEventListener?.("ready", () => { if (this.connLost) { this.connLost = false; void this.reload(); } });
+    if (this.config.debug) this.setDebug(true);
     const df = this.config.default_filters ?? {};
     this.filters = loadFilters({
       hash: window.location.hash, storage: window.localStorage, path: this.storePath,
@@ -852,7 +952,7 @@ export class VigieCard extends LitElement {
             ${this.view === "trash"
               ? html`<button class="iconbtn" aria-label=${t("back")} @click=${this.closeTrash}>${icon(I.chevronLeft)}</button>
                      <h1>${t("trash.title")}</h1>`
-              : html`<h1>${title}</h1>
+              : html`<h1 @click=${this.onTitleTap}>${title}</h1>
                      <button class="iconbtn" aria-label=${t("calendar")} title=${t("calendar")} aria-expanded=${this.calOpen}
                        @click=${() => { this.calOpen = !this.calOpen; }}>${icon(I.calendar)}</button>
                      ${this.canDelete() ? html`<button class="iconbtn" aria-label=${t("trash.open")} title=${t("trash.open")}
@@ -875,6 +975,7 @@ export class VigieCard extends LitElement {
                   @vg-day=${(e: CustomEvent) => this.pickDay(e.detail.day)}></vigie-calendar></div>`
           : nothing}
         ${this.renderMenu()}
+        ${this.renderDebug()}
         ${this.renderLightbox()}
         ${this.renderConfirm()}
         ${this.toast
@@ -1058,13 +1159,25 @@ export class VigieCard extends LitElement {
     // only a strip that overflows is a scroll container (each one costs compositing)
     return html`<div class="thumbs ${ev.thumbs.length > 3 ? "scroll" : ""}">${ev.thumbs.map((th) => html`<div class="thumb">
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
-          @error=${(e: Event) => this.onThumbError(e)} /></div>`)}</div>`;
+          @error=${(e: Event) => this.onThumbError(e, ev.key)} /></div>`)}</div>`;
   }
 
-  private onThumbError(e: Event) {
+  private thumbRetried = new Set<string>();
+
+  /** A thumbnail link can die (HA restart): re-sign that event's links ONCE, then give up. */
+  private onThumbError(e: Event, key: string) {
     const img = e.target as HTMLImageElement;
+    if (!this.thumbRetried.has(key)) {
+      this.thumbRetried.add(key);
+      this.diag.error("thumb", "image failed: re-signing once");
+      void this.api.refresh([key]).then((page) => {
+        const fresh = page.events[0];
+        if (fresh) this.events = this.events.map((x) => (x.key === key ? fresh : x));
+      }).catch((err) => this.diag.error("thumb", err));
+      return;
+    }
     img.style.visibility = "hidden";
-    this.diag.error("thumb", "image failed to load");
+    this.diag.error("thumb", "image failed after re-signing");
   }
 
   /** Desktop/tablet right pane (SPEC §6.3). */

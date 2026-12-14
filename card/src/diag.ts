@@ -4,7 +4,11 @@ export interface CallLog { at: number; type: string; ms: number; bytes: number; 
 export interface ErrLog { at: number; where: string; msg: string }
 export interface VideoLog { at: number; key: string; ev: string; detail?: string }
 
-const strip = (s: string) => s.replace(/https?:\/\/\S+|\/api\/\S+|authSig=\S+/g, "[url]");
+/** Reports leave the house: no links, tokens, paths or recording names (camera names are personal). */
+export const strip = (s: string) => s
+  .replace(/https?:\/\/\S+|\/api\/\S+|authSig=\S+|access_token\S*/g, "[url]")
+  .replace(/(?:\/[\w.-]+)+\/?(?=\s|$|['"),;])/g, (m) => (m.split("/").length > 2 ? "[path]" : m))
+  .replace(/[^\s/'"]*?_\d{2}_\d{14}[^\s'",;)]*/g, "[file]");
 
 export class Diag {
   readonly t0 = performance.now();

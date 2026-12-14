@@ -145,9 +145,18 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - YAML reference is in README.
   - Fixed: empty lists from the editor hid every chip; empty now means "all". `getConfigForm` covering every option; README section.
   Done when: changing each option in the visual editor updates the card (e2e), and the YAML reference is documented.
-- [ ] **2.11 Debug overlay.**
+- [x] **2.11 Debug overlay.**
+  - It opens with 5 taps or `debug: true` and shows versions, marks, API calls, errors, video events, HEVC and index status (polled from `vigie/status`).
+  - "Copier le rapport" output is scrubbed of links, tokens, paths and recording names (unit and e2e tests), with a fallback for plain-http dashboards that have no Clipboard API.
   Done when: the overlay opens via YAML and via 5 taps, shows the timings, calls, errors and video events, and "Copier le rapport" output contains no file names, URLs or tokens (test).
-- [ ] 🔎 **Audit F.**
+- [x] 🔎 **Audit F.** 2026-12-14, against SPEC §6–7.
+  - Fixed §6.6: a failed thumbnail re-signs that event once (links die on HA restart).
+  - Spec updated: the calendar and Corbeille buttons sit in the title bar.
+  - Status of the polished criteria:
+    - P1–P11 and P16 are measured.
+    - P12 (themes and contrast) and P13 (axe) are done in 3.1.
+    - P14 (scripted install) is done in 3.2.
+    - P15: hassfest passes; the HACS action runs after push.
 
 ## M3: MVP milestone
 - [ ] **3.1 Full test pass + perf.** All of pytest, Vitest and Playwright are green at both sizes in both engines; P1–P16 measured and logged in `docs/perf/PERF.md`.

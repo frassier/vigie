@@ -275,6 +275,19 @@ export const styles = css`
   .error-card { padding: 24px var(--vg-gutter); display: flex; gap: 12px; align-items: flex-start; }
   .error-card .etitle, .error-card .esub { white-space: normal; }
 
+  .debug {
+    position: absolute; z-index: 24; left: 8px; right: 8px; bottom: 8px; max-height: 58%; overflow: auto;
+    background: rgba(8, 10, 14, 0.94); color: #e8ecf2; border: 1px solid #2e3440; border-radius: 12px;
+    padding: 10px 12px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .dbg-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .dbg-head strong { flex: 1; font: 600 14px var(--vg-font); }
+  .dbg-head .btn { height: 32px; font: 500 13px var(--vg-font); }
+  .debug dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0 0 6px; }
+  .debug dt { color: #8f9bb3; } .debug dd { margin: 0; word-break: break-word; }
+  .debug h3 { font: 600 12px var(--vg-font); color: #8f9bb3; margin: 8px 0 2px; }
+  .dbg-list { margin: 0; padding: 0; list-style: none; }
+  .dbg-list .bad { color: #ff8a80; }
   @media (prefers-reduced-motion: reduce) {
     .ev.fresh, .shimmer { animation: none; }
     .banner .bar div { transition: none; }
