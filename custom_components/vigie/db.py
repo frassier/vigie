@@ -49,6 +49,28 @@ CREATE INDEX IF NOT EXISTS f_probe ON files(kind, probed, ts DESC);
 """
 
 
+@dataclass(frozen=True)
+class Filters:
+    locations: tuple[str, ...] = ()
+    cameras: tuple[str, ...] = ()
+    types: int = 0  # bitmask; any-of
+    day_from: str | None = None
+    day_to: str | None = None
+
+    def matches(self, ev: dict) -> bool:
+        if ev.get("state", "active") != "active":
+            return False
+        if self.locations and ev["location"] not in self.locations:
+            return False
+        if self.cameras and ev["camera"] not in self.cameras:
+            return False
+        if self.types and not ev["types"] & self.types:
+            return False
+        if self.day_from and ev["day"] < self.day_from:
+            return False
+        return not (self.day_to and ev["day"] > self.day_to)
+
+
 def event_key(anchor_name: str) -> str:
     return hashlib.sha1(anchor_name.encode()).hexdigest()[:16]
 
@@ -434,6 +456,106 @@ class VigieDB:
             )
         if eid not in ch.added:
             ch.updated.add(eid)
+
+    # ------------------------------------------------------------------ queries (SPEC §5.1)
+    @staticmethod
+    def _filters(f: Filters, alias: str = "") -> tuple[str, list]:
+        a = f"{alias}." if alias else ""
+        where, args = [f"{a}state='active'"], []
+        if f.locations:
+            where.append(f"{a}location IN ({','.join('?' * len(f.locations))})")
+            args += list(f.locations)
+        if f.cameras:
+            where.append(f"{a}camera IN ({','.join('?' * len(f.cameras))})")
+            args += list(f.cameras)
+        if f.types:
+            where.append(f"({a}types & ?) != 0")
+            args.append(f.types)
+        if f.day_from:
+            where.append(f"{a}day >= ?")
+            args.append(f.day_from)
+        if f.day_to:
+            where.append(f"{a}day <= ?")
+            args.append(f.day_to)
+        return " AND ".join(where), args
+
+    def list_events(
+        self,
+        f: Filters,
+        limit: int,
+        before: tuple[int, int] | None = None,
+        after: tuple[int, int] | None = None,
+    ) -> tuple[list[dict], bool]:
+        """Newest first. `before`/`after` are (ts, id) keyset cursors. Returns (rows, has_more)."""
+        where, args = self._filters(f)
+        order = "DESC"
+        if before:
+            where += " AND (ts < ? OR (ts = ? AND id < ?))"
+            args += [before[0], before[0], before[1]]
+        elif after:
+            where += " AND (ts > ? OR (ts = ? AND id > ?))"
+            args += [after[0], after[0], after[1]]
+            order = "ASC"
+        rows = self.conn.execute(
+            f"SELECT * FROM events WHERE {where} ORDER BY ts {order}, id {order} LIMIT ?",
+            (*args, limit + 1),
+        ).fetchall()
+        more = len(rows) > limit
+        rows = [dict(r) for r in rows[:limit]]
+        if order == "ASC":
+            rows.reverse()
+        return rows, more
+
+    def events_by_ids(self, ids: list[int], f: Filters | None = None) -> list[dict]:
+        if not ids:
+            return []
+        where, args = self._filters(f or Filters())
+        q = ",".join("?" * len(ids))
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT * FROM events WHERE id IN ({q}) AND {where} ORDER BY ts DESC, id DESC",
+                (*ids, *args),
+            )
+        ]
+
+    def event_by_key(self, key: str) -> dict | None:
+        r = self.conn.execute(
+            "SELECT * FROM events WHERE key=? AND state='active'", (key,)
+        ).fetchone()
+        return dict(r) if r else None
+
+    def files_for_events(self, ids: list[int]) -> dict[int, list[dict]]:
+        """event id -> its active files (clip first, then stills by time)."""
+        out: dict[int, list[dict]] = {i: [] for i in ids}
+        if not ids:
+            return out
+        q = ",".join("?" * len(ids))
+        for r in self.conn.execute(
+            f"SELECT id, name, kind, ts, types, size, duration, width, height, codec, codec_tag,"
+            f" moov_first, flags, event_id FROM files WHERE event_id IN ({q}) AND state='active'"
+            f" ORDER BY kind, ts, id",
+            ids,
+        ):
+            out[r["event_id"]].append(dict(r))
+        return out
+
+    def file_by_id(self, fid: int) -> dict | None:
+        r = self.conn.execute("SELECT * FROM files WHERE id=?", (fid,)).fetchone()
+        return dict(r) if r else None
+
+    def day_counts(self, f: Filters) -> dict:
+        where, args = self._filters(f)
+        days = {
+            r[0]: r[1]
+            for r in self.conn.execute(
+                f"SELECT day, COUNT(*) FROM events WHERE {where} GROUP BY day", args
+            )
+        }
+        lo, hi = self.conn.execute(
+            "SELECT MIN(day), MAX(day) FROM events WHERE state='active'"
+        ).fetchone()
+        return {"days": days, "first_day": lo, "last_day": hi}
 
     # ------------------------------------------------------------------ stats
     def stats(self) -> dict:

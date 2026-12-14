@@ -448,7 +448,9 @@ class Indexer:
 
     @callback
     def _created_grace_over(self, name: str) -> None:
-        self._timers = {h for h in self._timers if not h.cancelled() and h.when() > self.hass.loop.time()}
+        self._timers = {
+            h for h in self._timers if not h.cancelled() and h.when() > self.hass.loop.time()
+        }
         if name in self._pending and name not in self._opened:
             self._pending.pop(name, None)
             self._mark_ready(name)

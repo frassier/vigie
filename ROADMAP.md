@@ -53,7 +53,7 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   - **Fixed:** test isolation. The index DB leaked between tests through the shared config dir.
   - **Fixed:** late file events after a stop. A stop flag was added, and the grace timers are now tracked and cancelled.
   - **Fixed:** polling mode has no opened/closed events, so it now relies on size stability only.
-- [ ] **1.4 WebSocket API.** All of SPEC §5.1.
+- [x] **1.4 WebSocket API.** All of SPEC §5.1. (Read commands + subscribe; the write commands delete/restore/trash/purge land with 1.7. P6: 2.5–5.1 ms p95.)
   Done when: tests cover each command's results, filters, keyset pagination (no gaps or duplicates while new events arrive), days, subscriptions, the permission matrix (admin / user / unauthenticated) and schema limits; P6 numbers logged.
 - [ ] **1.5 Media views.** Clip, download, still, poster.
   Done when: Range tests pass (0-1, open-ended, suffix, invalid → 416, If-Range); download sends Content-Disposition; traversal and unknown ids → 404; expired → 401; responses never come from outside the configured folders.

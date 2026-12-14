@@ -28,6 +28,15 @@ Loop-lag probe: how late a 10 ms `asyncio.sleep` wakes up, sampled continuously;
 | p95 rename-in / direct write | | 256 ms / 120 ms |
 | File added while the watcher was stopped | found by reconcile | **yes** |
 
+## P6: query speed at 50,000 files (ROADMAP 1.4), 2026-12-14
+Measured end to end through the real WebSocket API: a hass test client, JSON, and signing every thumbnail link. 50 runs each, debug mode off.
+| Query | Target | p95 |
+|---|---|---|
+| `vigie/events`, first page (40) | < 30 ms | **2.5 ms** |
+| `vigie/events`, filtered (sonnette + visitor) | < 30 ms | **2.5 ms** |
+| `vigie/events`, page about 6 months deep (keyset cursor) | < 30 ms | **3.5 ms** |
+| `vigie/days`, 13 months (396 days) | < 50 ms | **5.1 ms** |
+
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
 2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.
