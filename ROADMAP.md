@@ -1,0 +1,104 @@
+# Vigie: roadmap
+
+Tick each box when its "Done when" line is proven: test green, screenshot reviewed, numbers logged. Each step ends with a commit. Every 2–3 steps there is a **self-audit** (marked 🔎) against SPEC.md and this file. Stops: ⏸ marks a planned stop for the user.
+
+## Phase 0–3: preparation
+- [x] **0. Name and folder.** Done when: name chosen (Vigie) and `the project folder` created.
+- [x] **1. Research.** Done when: `docs/research/ha-platform.md` and `docs/research/video-playback.md` are written with sources.
+- [x] **2. Interview.** Done when: INTERVIEW.md is answered (2026-12-14: all defaults).
+- [x] **3. Spec.** Done when: SPEC.md, CLAUDE.md and ROADMAP.md are written.
+- [ ] ⏸ **3b. Spec review by the user.** Done when: the user approves or the requested changes are applied.
+
+## M0: foundations and spikes (riskiest parts first)
+- [ ] **0.1 Dev environment.** `dev/compose.yaml` (ha + devbox), devbox Dockerfile (uv Python, Node 22, ffmpeg, git, Playwright Chromium + WebKit), `vigie-media` volume, git init (`core.autocrlf=false`, `.gitattributes` LF), `.gitignore`, first commit.
+  Done when: `docker compose up -d` serves HA 2026.12.2 at http://localhost:8124 (onboarded by a script with a generated test user stored in git-ignored `dev/.env.test`), `devbox` prints the python/node/ffmpeg/git/playwright versions, and the first commit exists.
+- [ ] **0.2 Test data generator.** `tools/gen_testdata.py` (pool + copies + odd cases + manifest).
+  Done when: `--count 50000` fills the volume in < 15 min with deterministic names, the manifest lists every odd case of SPEC §8, and a `--small` profile (2,000 files) exists for quick runs.
+- [ ] **0.3 Spike 1: signed playback with seeking.** Minimal integration: one view + `vigie/sign` + a bare test card.
+  Done when, in the dev HA:
+  - `curl -H "Range: bytes=0-1"` with authSig → 206 and a 2-byte body
+  - expired signature → 401
+  - Playwright, in Chromium **and** WebKit, plays an H.264 clip and seeks to 80% (`currentTime` reached, no error)
+  - the HEVC `hev1` clip plays in WebKit after the hvc1+faststart remux
+  - after an HA restart, the re-sign-once logic recovers
+
+  Findings go in CLAUDE.md.
+- [ ] **0.4 Spike 2: index at 50,000 files + incremental.** DB thread, scandir name pass, watcher.
+  Done when, at 50,000 files:
+  - the name pass finishes in < 60 s
+  - the max loop stall is < 50 ms
+  - a new file is indexed and pushed in < 1 s p95 over 100 files
+  - a file created while the watcher is stopped is found by the reconcile
+
+  Numbers go in `docs/perf/PERF.md`.
+- [ ] 🔎 **Audit A.** Spikes vs SPEC §4 and §11; update the spec if a spike changed an assumption (log it in CLAUDE.md).
+
+## M1: backend MVP
+- [ ] **1.1 Parser + MP4 reader.** `names.py`, `mp4probe.py`, table-driven tests.
+  Done when: every manifest case parses as expected; the MP4 reader returns duration, codec, tag and moov position for every pool file (checked against ffprobe), reads under 64 KB per file, and never raises on a corrupt or zero-byte file.
+- [ ] **1.2 Index + events + still matching.** `db.py` schema v1 + migrations, `indexer.py`.
+  Done when: the tests cover both arrival orders, duplicate timestamps, still-only events, merge-on-clip-arrival, external deletion → `gone`/`removed`, and the progress sensor phases.
+- [ ] **1.3 Watcher + reconcile + polling option + `button.vigie_rescan`.**
+  Done when: the tests prove stable-file detection (growing file not indexed early), self-move suppression, a 10-min reconcile catching missed files, and polling mode giving the same results.
+- [ ] 🔎 **Audit B.**
+- [ ] **1.4 WebSocket API.** All of SPEC §5.1.
+  Done when: tests cover each command's results, filters, keyset pagination (no gaps or duplicates while new events arrive), days, subscriptions, the permission matrix (admin / user / unauthenticated) and schema limits; P6 numbers logged.
+- [ ] **1.5 Media views.** Clip, download, still, poster.
+  Done when: Range tests pass (0-1, open-ended, suffix, invalid → 416, If-Range); download sends Content-Disposition; traversal and unknown ids → 404; expired → 401; responses never come from outside the configured folders.
+- [ ] **1.6 Cache.** Posters, still thumbs, remux, LRU cap, backfills with priority.
+  Done when: a poster is generated on the first request in < 1.5 s at 512² HEVC; 320 px thumbs are ≤ 25 KB; the backfill yields to on-demand requests (test); remux produces `hvc1` + moov-first; the cap evicts by `last_used` and never deletes files outside the cache table.
+- [ ] **1.7 Trash.** Delete, restore, purge, journal, startup checks, repair issue.
+  Done when: P16 safety tests pass (file system spy shows no other writes to `sorted/`; a cross-device copy failure keeps the source; a restore name clash moves nothing; purge ignores unknown files and skips when the clock is wrong); non-admins are refused.
+- [ ] 🔎 **Audit C.**
+- [ ] **1.8 Config flow, options, translations, diagnostics, brand.**
+  Done when: flow tests cover every validation error; FR + EN translations are complete; diagnostics redact camera names and contain no URLs or tokens; brand icons are in place; hassfest + HACS validation pass locally.
+
+## M2: card MVP
+Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<step>/`, compared with the references; differences are fixed before ticking.
+- [ ] **2.1 Card scaffold.** Vite + Lit + TS; the integration serves the bundle and loads it with `add_extra_js_url`; config validation; i18n FR/EN; theme tokens; "integration missing" state; bundle budget check in the build.
+  Done when: the card renders its header in the dev HA panel view, the bundle size is logged (< 100 KB gz), and the unit tests run.
+- [ ] **2.2 Timeline rows (phone).** Day sections, badges (stacked), title/subtitle, chevron, ⋮, thumbnail row (lazy, async decode, signed `width=320`), timeline line, large title.
+  Done when: screenshots match refs 01/02 for layout, sizes, colors and spacing (review notes in the commit), and P7 is logged.
+- [ ] **2.3 Virtualized feed.** Pagination, "large title = current day", sticky behaviour, re-fetching pages with expiring thumbs.
+  Done when: P1 < 500 ms and P2 pass at 50,000 files with the measurements logged, and scrolling 18 months reaches the 2020 event.
+- [ ] 🔎 **Audit D.**
+- [ ] **2.4 Expand + player.** Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
+  Done when: screenshots match refs 03/04; P8 is asserted; Playwright plays and seeks in Chromium and WebKit through the card; the unsupported-HEVC path is shown via a forced probe.
+- [ ] **2.5 ⋮ menu, download, delete, undo, Corbeille.**
+  Done when: the screenshot matches ref 05; e2e covers delete → undo → restore → delete → purge from the Corbeille as admin; a non-admin user sees no delete items.
+- [ ] **2.6 Filters + calendar + persistence.**
+  Done when: chips filter correctly (e2e against the manifest counts); "Seulement" works; the calendar shows per-day counts and jumps; filters survive a reload via localStorage and the hash.
+- [ ] 🔎 **Audit E.**
+- [ ] **2.7 Live updates.** Subscribe, insert with highlight, "N nouveaux événements" pill.
+  Done when: e2e drops a file into the volume and sees the event in the open card in < 2 s (P5 path).
+- [ ] **2.8 Two-pane desktop + keyboard.**
+  Done when: the 1440×900 screenshots are reviewed and the P11 keyboard-only script passes.
+- [ ] **2.9 States.** Loading, indexing, empties, connection lost, error, media error.
+  Done when: P9 screenshots exist for every state at both sizes and P10 passes.
+- [ ] **2.10 Editor + YAML docs.** `getConfigForm` covering every option; README section.
+  Done when: changing each option in the visual editor updates the card (e2e), and the YAML reference is documented.
+- [ ] **2.11 Debug overlay.**
+  Done when: the overlay opens via YAML and via 5 taps, shows the timings, calls, errors and video events, and "Copier le rapport" output contains no file names, URLs or tokens (test).
+- [ ] 🔎 **Audit F.**
+
+## M3: MVP milestone
+- [ ] **3.1 Full test pass + perf.** All of pytest, Vitest and Playwright are green at both sizes in both engines; P1–P16 measured and logged in `docs/perf/PERF.md`.
+- [ ] **3.2 Docs.** INSTALL.md (server commands, Marketplace, integration, dashboard switch to a Panel view, NPM), rollback note, README with screenshots, CHANGELOG.
+  Done when: the scripted install that follows INSTALL.md (P14) passes on a fresh dev HA.
+- [ ] **3.3 Repo ready.** Public-safe check (no personal names, paths or tokens: grep audit), `hacs.json`, LICENSE, release workflow, tag `v0.1.0` locally, `vigie.zip` built.
+- [ ] **3.4 User checklist.** `docs/USER-CHECKLIST.md`: phone apps (Android/iOS: playback, seek, fullscreen, download), external access via NPM, server permissions and inotify, real HEVC clip, ffprobe check. Each item says exactly what to do and what to send (the debug report).
+- [ ] ⏸ **MVP milestone: stop.** Tell the user: MVP done, start a fresh chat; CLAUDE.md and this file contain everything needed to continue.
+
+## M4: polish (after the user's checklist results)
+- [ ] **4.1 Fix the findings from the user's checklist.**
+- [ ] **4.2 Visual polish.** Motion (expand/collapse 200 ms ease-out, row highlight, skeleton shimmer), the HA light theme, edge cases (very long camera names, 8+ stills, 1:1 clips), RTL-safe layout.
+  Done when: reviewed screenshots exist for each case.
+- [ ] **4.3 Accessibility.** axe-core with 0 serious or critical violations (P13); screen-reader labels checked; reduced-motion respected.
+- [ ] **4.4 Performance re-run.** P1–P8 re-measured after the polish; no regressions above 10%.
+- [ ] **4.5 Logo and icon final.** Done when: the brand assets are reviewed in the HA integrations page at both themes (P15).
+- [ ] **4.6 Release v1.0.0.** Changelog, tag, zip, README screenshots updated.
+- [ ] ⏸ **Polish milestone: stop.**
+
+## Later (spec §10; not scheduled)
+- [ ] v2: merge close clips · favorites · live view · deep links from notifications · multi-select delete
+- [ ] v3: smart crops · natural-language search · statistics · retention and archive rules

@@ -1,0 +1,102 @@
+# Vigie: instructions for Claude
+
+## North star
+**A fast, beautiful Netatmo-style timeline. Recordings are never public. Never lose a recording.**
+Re-read this, ROADMAP.md and the relevant SPEC.md section at the start of every step and after any context compression.
+
+## What this is
+- A Home Assistant custom integration `vigie` (Python) that ships a Lovelace card, `custom:vigie-card` (TypeScript + Lit, one bundled file).
+- The card shows Reolink clips and stills from a flat folder as a Netatmo-style "Fil d'actualité".
+- Full spec: SPEC.md. Plan and status: ROADMAP.md. Interview answers: INTERVIEW.md (all defaults, 2026-12-14). Research with sources: `docs/research/`.
+- **Target:** HA 2026.12 in Docker (`linuxserver/homeassistant`), no Supervisor. The user's real server and real HA are **out of reach on purpose**.
+
+## Hard rules
+**Safety (never lose a recording)**
+- Never write into the media folder (`sorted/`) except the trash move on a confirmed delete and the restore move. Cache → `.cache/vigie/`, trash → `trash/`, index → `/config/vigie/`.
+- Delete = move to the trash (30-day purge). Purge deletes only files Vigie itself trashed.
+- Never `/config/www`, `/local/`, or static paths for media. Media goes only through authenticated views and signed links (1 h).
+
+**Where you may work**
+- Work only inside `this repository's folder\`.
+- `../_reference-netatmo/` is **read-only**: never modify, move or rename anything there.
+- Before opening, listing or using any other path (videos, Documents, Downloads, other projects, drives), **ask first**, naming the exact path and why. Never browse or search the user's folders.
+
+**Data and credentials**
+- Test only with self-generated data. Real recordings only with explicit permission, as copies, never modified.
+- Never read browser data, saved passwords, credentials, tokens, SSH keys or `.env` files outside the project. Never ask for the user's HA token or server password.
+- **Never use the "Home Assistant" MCP connector tools (`ha_*`).** They may point at the user's real HA. All HA testing happens in the local dev HA (http://localhost:8124).
+
+**Screenshots and logs**
+- Screenshots only of the test browser or app, never the full desktop.
+- No personal paths or real file names in logs, test reports, commits or the public repo.
+- Never upload or paste the user's files anywhere.
+
+**When permission is involved**
+- A denied permission is final: don't work around it. Asking for access is a valid reason to stop.
+
+## Working loop
+For each ROADMAP step:
+1. Re-read the North star, the step and its SPEC section.
+2. Implement it with tests.
+3. Run **all** tests: `pytest`, `vitest`, and Playwright for UI steps.
+4. For UI steps:
+   - Reload the card in the dev HA.
+   - Take screenshots at 390×844 and 1440×900 and save them to `docs/screens/<step>/`.
+   - Compare them with `_reference-netatmo/*.jpg` and SPEC §6.2, and fix the differences.
+5. Tick the step in ROADMAP.md, then commit with a message that states what was proven.
+6. Every 2–3 steps, run the 🔎 audit: drift against SPEC, shortcuts, skipped tests, TODOs.
+
+Make reasonable choices without asking, and log them below.
+
+**Stop only for:**
+- (a) a decision that is really the user's (costly or irreversible, or a matter of taste with no good default)
+- (b) things only the user can test, collected into `docs/USER-CHECKLIST.md`
+- (c) milestones (MVP done, polish done), at which you say so and suggest a fresh chat.
+
+## Environment (Windows host, everything in Docker)
+- **Windows:** no git, Node or Python. **Do not install** anything on Windows. Use Docker Desktop (installed; 28 CPUs and 31 GB available to the containers).
+- **Not yet created:** `dev/compose.yaml` (ROADMAP 0.1).
+  - `ha`: `lscr.io/linuxserver/homeassistant:2026.12.2` (pulled), published on `localhost:8124`.
+  - `devbox`: Python via uv, Node 22, ffmpeg, git and Playwright. The project is mounted at `/work`, and `node_modules` lives in a volume.
+  - Volume `vigie-media` is mounted at `/media` in both containers. Test media must live there, not on a Windows bind mount, because inotify doesn't work across Windows mounts.
+- **Commands** (fill in at 0.1):
+  - `docker compose -f dev/compose.yaml up -d`
+  - `docker compose -f dev/compose.yaml exec devbox <cmd>`
+- **git** runs inside devbox: `git -C /work …`. Set `core.autocrlf=false`, and add `/work` as a `safe.directory`.
+- **Test HA login:** a generated test user whose credentials are stored in `dev/.env.test` (git-ignored, created by the onboarding script). It is a local dev host only.
+- **Viewing the dev HA:** the built-in browser pane can open http://localhost:8124 for visual checks. Playwright in devbox reaches it at `http://ha:8123`.
+
+## Key technical facts (see `docs/research/` for sources)
+**Marketplace and repo**
+- HACS has been built in since HA 2026.11 as the "Marketplace", with one type per repo. So the integration serves the card itself: `async_register_static_paths` plus `frontend.add_extra_js_url`.
+
+**Signed links**
+- `async_sign_path(hass, path, timedelta)` signs with the calling user's refresh token.
+- The secret lives only in memory, so **every link dies when HA restarts**.
+- An expired or invalid signature returns 401 **and counts as a failed login** (IP ban risk). So the client re-signs **once**, never in a loop.
+
+**Video playback**
+- Serve media with `web.FileResponse` only. It gives 206, If-Range, ETag and sendfile. WebKit requires 206.
+- iPhone/Safari needs HEVC tagged `hvc1` (cameras and ffmpeg often write `hev1`). A clip whose moov is at the end is slow through a proxy. Fix both with `-c copy -movflags +faststart -tag:v hvc1` into the cache.
+
+**Folders and threads**
+- Use watchdog 7.1.1, the same pin as core's `folder_watcher`. inotify doesn't fire on NFS/SMB mounts or on Docker Desktop's Windows mounts, so always reconcile on a timer as well.
+- Put SQLite on its own single-thread executor, and scandir/stat in the executor. `time.sleep` in the loop raises.
+
+**Tests and frontend**
+- Tests use `pytest-homeassistant==2026.12.*`, the core-published package. Do not use `pytest-homeassistant-custom-component`.
+- Frontend 2026.12 removed `mwc-*` and `ha-list*`. Depend only on `ha-card`, `ha-icon` and `ha-form`.
+
+## Decision log
+Newest at the bottom. Add a line for every non-obvious choice.
+- 2026-12-13: **Name.** "Vigie" (French for lookout), domain `vigie`, card `custom:vigie-card`. The other candidates were Guet, Reofil, Clipfil and Sentinelle. No naming collision was found (vigieau and vigicrues are different domains).
+- 2026-12-14: **Interview.** All defaults (SPEC §12).
+- 2026-12-14: **Media details** come from a pure-Python MP4 box reader (under 64 KB read per file) instead of ffprobe for 50,000 files. ffprobe is only the fallback.
+- 2026-12-14: **Event ids.** The public event id is `sha1(anchor file name)[:16]`. It stays stable across re-indexes and is used by v2 deep links.
+- 2026-12-14: **Thumbnail links** are signed inside the `vigie/events` list response. Clip links are signed only on demand.
+- 2026-12-14: **Breakpoints** come from the card's own width (720 px), not the viewport.
+- 2026-12-14: **Expanded row colors.** The expanded row uses `#161A22`. The lighter `#2A2F3A` from ref 05 appears only while the ⋮ menu is open, because ref 04 shows no lighter background when no menu is open.
+- 2026-12-14: **Day text on the server.** `day` and `time` strings are computed on the server in HA's time zone, so every client shows the same values.
+
+## Status
+- Phases 0–3 are done. **Next: waiting for the user's review of SPEC.md (ROADMAP 3b), then M0 step 0.1.**
