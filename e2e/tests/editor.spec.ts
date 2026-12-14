@@ -18,7 +18,19 @@ test("every option in the visual editor reaches the card", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await openSignedIn(page, "/dashboard-cameras/fil-actualite?edit=1");
-  await page.getByRole("button", { name: /^(Modifier|Edit)$/ }).first().click({ timeout: 20_000 });
+  // HA sometimes renders edit mode before its translations arrive: the card's edit button then has
+  // no name for a while (1 run in 3). Wait for the name; reload once if it never comes.
+  const editBtn = page.getByRole("button", { name: /^(Modifier|Edit)$/ }).first();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await editBtn.waitFor({ state: "visible", timeout: 12_000 });
+      break;
+    } catch (e) {
+      if (attempt >= 2) throw e;
+      await page.reload();
+    }
+  }
+  await editBtn.click();
   const form = page.locator("ha-dialog ha-form, hui-dialog-edit-card ha-form").first();
   await expect(form).toBeVisible({ timeout: 15_000 });
   for (const label of ["Thème", "Disposition", "Types proposés", "Événements par page", "Mode débogage"]) {

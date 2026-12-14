@@ -143,6 +143,7 @@ async def test_backfill_finishes_and_goes_idle(hass, entry, media):
     # idle now: further rounds find nothing to do, despite the broken clip
     assert await cache._backfill_round(time.time()) is False
     assert await cache._backfill_round(time.time()) is False
+    assert cache.stats["posters_pending"] == 1  # only the broken clip; not a stale count
 
 
 async def test_eviction_respects_cap_and_folder(hass, entry, media, hass_client, tmp_path):

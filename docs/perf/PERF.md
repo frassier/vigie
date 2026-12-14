@@ -87,9 +87,9 @@ A clip is delivered like the pipeline does (copy, then atomic rename into `sorte
 The whole Playwright suite ran one test at a time on chrome-phone, chrome-desktop and webkit-phone: **79 passed, 0 failed** (44 skipped by design: layout-specific tests, opt-in diagnostics).
 | # | Criterion | Result |
 |---|---|---|
-| P1 | First events, p75 at 4× CPU | **89 ms** (p50 81, max 91) |
-| P2 | Fling deep in 3 months at 4× | **57 fps, 3.0% long frames** (earlier run: 60 / 0.2%) |
-| P3 | Bundle | **37.4 KB gz** |
+| P1 | First events, p75 at 4× CPU | **114 ms** (p50 111), warm cache, full final run. Earlier cold-cache run: 89 ms. |
+| P2 | Fling deep in 3 months at 4× | **59 fps, 1.5% long frames**, warm cache, full final run (see "Regressions" below) |
+| P3 | Bundle | **37.5 KB gz** |
 | P5 | File → visible in the open card | **306 ms** |
 | P7 | Thumbnails before the first scroll | **10 requests, 7.9 KB max** |
 | P8 | Videos loaded at once | **≤ 1** (e2e) |
@@ -101,6 +101,10 @@ The whole Playwright suite ran one test at a time on chrome-phone, chrome-deskto
 | P14 | INSTALL.md on a fresh HA | **pass** (`tools/dev/fresh_install.ps1`). A plain config did *not* need `allowlist_external_dirs`. |
 | P15 | hassfest | **0 invalid**. The HACS action runs once the repo is on GitHub. |
 | P16 | No writes into recordings | **pass** (file-system spy test) |
+
+## Regressions found by the final runs (2026-12-14) and fixed
+1. **The background backfill was quadratic.** Each round re-scanned past every event that already had a poster, and recounted the whole index each time, so the dev HA sat at **~58% CPU** for half an hour after install. It now uses a cursor, recounts at most once a minute plus when going idle, and skips failed items. Once its work is done, HA idles at **0.1–0.2% CPU**.
+2. **P2 fell to 42 fps / 25% long frames at 4×** once the cache was warm (every thumbnail now arrives immediately), and P1 to 151 ms. The cause: each row's accessible label (added in 2.8) built new `Intl.DateTimeFormat` objects on every render. Formatters, "today" (per minute) and day labels are now cached: **P2 58 fps / 2.4%, P1 p75 113 ms**, with a warm cache, which is the realistic case.
 
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.

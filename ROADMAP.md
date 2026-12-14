@@ -160,7 +160,8 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 
 ## M3: MVP milestone
 - [x] **3.1 Full test pass + perf.**
-  - 79 e2e, 239 pytest and 36 vitest tests, all green; P1–P16 are in PERF.md.
+  - 79 e2e, 240 pytest and 36 vitest tests, all green; P1–P16 are in PERF.md.
+  - The final runs found two regressions, both fixed: the backfill was quadratic (HA at 58% CPU), and per-row `Intl` formatters cut P2 to 42 fps.
   - e2e runs serially (shared dev HA).
   - Fixed: axe found a feed-role violation and red contrast problems in the HA themes. All of pytest, Vitest and Playwright are green at both sizes in both engines; P1–P16 measured and logged in `docs/perf/PERF.md`.
 - [x] **3.2 Docs.**
@@ -168,7 +169,10 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - P14: a fresh-HA install following INSTALL.md passes.
   - It found a real bug, now fixed: during first indexing, "bulk" notices reloaded the list and closed the open event. Refreshes are now soft, throttled, and never happen while you're watching. INSTALL.md (server commands, Marketplace, integration, dashboard switch to a Panel view, NPM), rollback note, README with screenshots, CHANGELOG.
   Done when: the scripted install that follows INSTALL.md (P14) passes on a fresh dev HA.
-- [ ] **3.3 Repo ready.** Public-safe check (no personal names, paths or tokens: grep audit), `hacs.json`, LICENSE, release workflow, tag `v0.1.0` locally, `vigie.zip` built.
+- [x] **3.3 Repo ready.** Public-safe check (no personal names, paths or tokens: grep audit), `hacs.json`, LICENSE, release workflow, tag `v0.1.0` locally, `vigie.zip` built.
+  - History rewritten with `git filter-repo` (`tools/dev/scrub_history.sh`), backup bundle kept in `test-data/`.
+  - `tools/public_check.sh` says PUBLIC CHECK OK across files and every commit.
+  - `vigie.zip` is in `test-data/` (the release workflow builds the public one).
 - [x] **3.4 User checklist.** `docs/USER-CHECKLIST.md` has 7 items; the personal copy with the real path is `docs/USER-CHECKLIST.yours.md` (git-ignored). `docs/USER-CHECKLIST.md`: phone apps (Android/iOS: playback, seek, fullscreen, download), external access via NPM, server permissions and inotify, real HEVC clip, ffprobe check. Each item says exactly what to do and what to send (the debug report).
 - [ ] ⏸ **MVP milestone: stop.** Tell the user: MVP done, start a fresh chat; CLAUDE.md and this file contain everything needed to continue.
 

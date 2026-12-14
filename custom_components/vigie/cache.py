@@ -415,6 +415,11 @@ class MediaCache:
                         full, "remux", lambda: self._remux(full, path)
                     )
                 )
+        if not jobs:  # going idle: refresh the counts so the sensor doesn't show a stale backlog
+            self._counted_at = now
+            self.stats["posters_pending"] = await self.store.call(
+                "count_pending_posters", f"p{POSTER_BASE}")
+            self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
         for job in jobs:
             await self._idle.wait()  # requests first
             await job()

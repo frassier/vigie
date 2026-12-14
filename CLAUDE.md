@@ -131,6 +131,8 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - `tools/public_check.sh` scans tracked files and all history against `dev/.private-patterns` (git-ignored). Run it before any push.
   - `tools/set_owner.sh USER` fills in the GitHub owner.
 - 2026-12-14: **"Bulk" change notices are soft and throttled** (the P14 fresh install found this). They're one refresh per 5 s at most, with no skeleton, and never happen while an event is open, a menu or dialog is up, the list is scrolled, or the desktop player is playing; the pill counts them instead.
+- 2026-12-14: **Background scans resume from a cursor; they never restart from the top.** A rescan over finished work is quadratic: it held HA at ~58% CPU. Counts over the whole index run at most once a minute. Rule: any background loop must end its pass when it finds no *real* work; failed items must not keep it busy.
+- 2026-12-14: **Rule: never build `Intl.*` formatters in render paths.** Use the caches in `format.ts`: per-row labels with fresh formatters cut P2 from 58 to 42 fps at 4×. Always measure P2 with a **warm** cache (thumbnails ready), the realistic case.
 - 2026-12-14: **A plain HA config doesn't need `allowlist_external_dirs`** for `/media` (P14). INSTALL.md keeps it as a fallback note.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
@@ -151,7 +153,7 @@ Run these from the repo root on Windows:
 - **Before publishing:** `… exec -w /work devbox bash tools/public_check.sh` must say `PUBLIC CHECK OK`.
 
 ## Status
-- **MVP milestone reached (M0–M3), 2026-12-14.** Backend, card, docs and the public-safe repo are done. 239 pytest, 36 vitest and 79 e2e tests are green. P1–P16 are in `docs/perf/PERF.md`.
+- **MVP milestone reached (M0–M3), 2026-12-14.** Backend, card, docs and the public-safe repo are done; tagged `v0.1.0`. 240 pytest, 36 vitest and 79 e2e tests are green (the editor e2e had a 1-in-3 flake from HA's late translations, fixed in the test). P1–P16 are in `docs/perf/PERF.md`.
 - **Waiting on the user:**
   1. Publish to GitHub (INSTALL.md §2).
   2. Install on the server (`INSTALL.yours.md` has the real paths).

@@ -1,12 +1,30 @@
 import type { Lang } from "./i18n";
 
+// Building an Intl.DateTimeFormat costs ~0.1 ms (x4 on a phone): rows call these on every render,
+// so formatters, "today" and labels are cached (P2 regression found 2026-12-14).
+const fmtCache = new Map<string, Intl.DateTimeFormat>();
+function fmt(key: string, locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  let f = fmtCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, opts);
+    fmtCache.set(key, f);
+  }
+  return f;
+}
+
+let todayMemo: { tz: string; minute: number; value: string } | undefined;
+
 /** Today's date (YYYY-MM-DD) in HA's time zone. */
 export function todayIn(tz: string, now = new Date()): string {
+  const minute = Math.floor(now.getTime() / 60_000);
+  if (todayMemo && todayMemo.tz === tz && todayMemo.minute === minute) return todayMemo.value;
   // formatToParts, not a locale's layout: WebKit's "en-CA" isn't YYYY-MM-DD (it threw "Invalid Date")
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+  const parts = fmt(`today|${tz}`, "en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
     .formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  const value = `${get("year")}-${get("month")}-${get("day")}`;
+  todayMemo = { tz, minute, value };
+  return value;
 }
 
 export function addDays(day: string, n: number): string {
@@ -16,14 +34,22 @@ export function addDays(day: string, n: number): string {
 }
 
 /** "Aujourd'hui", "Hier", "Mercredi 10 décembre", or "Mercredi 10 décembre 2020" in another year. */
+const labelMemo = new Map<string, string>();
+
 export function dayLabel(day: string, today: string, lang: Lang, t: (k: string) => string): string {
   if (day === today) return t("today");
   if (day === addDays(today, -1)) return t("yesterday");
-  const d = new Date(`${day}T12:00:00Z`);
+  const year = day.slice(0, 4) !== today.slice(0, 4);
+  const key = `${lang}|${year}|${day}`;
+  const hit = labelMemo.get(key);
+  if (hit) return hit;
   const opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" };
-  if (day.slice(0, 4) !== today.slice(0, 4)) opts.year = "numeric";
-  const s = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", opts).format(d);
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  if (year) opts.year = "numeric";
+  const s = fmt(`day|${lang}|${year}`, lang === "fr" ? "fr-FR" : "en-GB", opts).format(new Date(`${day}T12:00:00Z`));
+  const label = s.charAt(0).toUpperCase() + s.slice(1);
+  if (labelMemo.size > 2000) labelMemo.clear();
+  labelMemo.set(key, label);
+  return label;
 }
 
 export function monthLabel(year: number, month: number, lang: Lang): string {
