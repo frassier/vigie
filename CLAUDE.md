@@ -154,8 +154,12 @@ Run these from the repo root on Windows:
 
 ## Status
 - **MVP milestone reached (M0–M3), 2026-12-14.** Backend, card, docs and the public-safe repo are done; tagged `v0.1.0`. 240 pytest, 36 vitest and 79 e2e tests are green (the editor e2e had a 1-in-3 flake from HA's late translations, fixed in the test). P1–P16 are in `docs/perf/PERF.md`.
+- **Published 2026-12-14:** https://github.com/frassier/vigie (public).
+  - Release v0.1.0 is out, and CI is green: hacs, hassfest and tests.
+  - The first CI run found an unload race in the indexer, now fixed.
+  - Pushing needs `gh auth login` in devbox (device code, approved by the user). Log it out afterwards, as was done.
+  - Local commits made after the push aren't on GitHub yet.
 - **Waiting on the user:**
-  1. Publish to GitHub (INSTALL.md §2).
-  2. Install on the server (`INSTALL.yours.md` has the real paths).
-  3. Send back `docs/USER-CHECKLIST.yours.md` results with the debug reports.
+  1. Install on the server: `INSTALL.yours.md` from step 3 (Marketplace custom repo).
+  2. Send back `docs/USER-CHECKLIST.yours.md` results with the debug reports.
 - **Next (fresh chat): M4 polish.** Start with 4.1, fixing the user's checklist findings, then 4.2–4.6 in ROADMAP.md. Re-read the North star first.
