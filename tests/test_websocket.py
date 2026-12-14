@@ -126,6 +126,18 @@ async def test_filters(hass, loaded, hass_ws_client):
     assert len(await keys(locations=["cour"], types=["person"], day_from="2026-12-13")) == 1
 
 
+async def test_far_future_event_not_in_feed_but_counted(hass, loaded, hass_ws_client, media, entry):
+    put(media, "Garage_00_20310101120000_cour_person.mp4")  # camera clock problem
+    await entry.runtime_data.indexer.async_full_scan()
+    ws = await hass_ws_client(hass)
+    r = await call(ws, type="vigie/events", limit=50)
+    assert all(e["day"] < "2030" for e in r["result"]["events"])
+    r = await call(ws, type="vigie/events", limit=5, day_from="2031-01-01", day_to="2031-01-01")
+    assert len(r["result"]["events"]) == 1
+    r = await call(ws, type="vigie/days", **{"from": "2030-12-01", "to": "2031-01-31"})
+    assert r["result"]["days"] == {"2031-01-01": 1}
+
+
 async def test_days(hass, loaded, hass_ws_client):
     ws = await hass_ws_client(hass)
     r = await call(ws, type="vigie/days", **{"from": "2026-12-01", "to": "2026-12-31"})

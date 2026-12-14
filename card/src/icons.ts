@@ -1,0 +1,92 @@
+// Inline MDI paths: no icon-set download, so badges render on the first paint.
+import {
+  mdiAlertCircleOutline,
+  mdiBugOutline,
+  mdiCalendarMonthOutline,
+  mdiCar,
+  mdiCctv,
+  mdiChevronDown,
+  mdiChevronLeft,
+  mdiChevronRight,
+  mdiChevronUp,
+  mdiClose,
+  mdiContentCopy,
+  mdiDeleteForeverOutline,
+  mdiDeleteOutline,
+  mdiDeleteRestore,
+  mdiDoorbell,
+  mdiDoorbellVideo,
+  mdiDotsVertical,
+  mdiDownload,
+  mdiFullscreen,
+  mdiFullscreenExit,
+  mdiGate,
+  mdiHomeRoof,
+  mdiMotionSensor,
+  mdiPackageVariantClosed,
+  mdiPause,
+  mdiPaw,
+  mdiPlay,
+  mdiRefresh,
+  mdiTableChair,
+  mdiVolumeHigh,
+  mdiVolumeOff,
+  mdiWalk,
+} from "@mdi/js";
+import { svg } from "lit";
+
+export const ICONS: Record<string, string> = {
+  "mdi:walk": mdiWalk,
+  "mdi:car": mdiCar,
+  "mdi:paw": mdiPaw,
+  "mdi:package-variant-closed": mdiPackageVariantClosed,
+  "mdi:doorbell": mdiDoorbell,
+  "mdi:motion-sensor": mdiMotionSensor,
+  "mdi:gate": mdiGate,
+  "mdi:home-roof": mdiHomeRoof,
+  "mdi:table-chair": mdiTableChair,
+  "mdi:doorbell-video": mdiDoorbellVideo,
+  "mdi:cctv": mdiCctv,
+};
+
+export const I = {
+  chevronDown: mdiChevronDown,
+  chevronUp: mdiChevronUp,
+  chevronLeft: mdiChevronLeft,
+  chevronRight: mdiChevronRight,
+  dots: mdiDotsVertical,
+  play: mdiPlay,
+  pause: mdiPause,
+  volumeOff: mdiVolumeOff,
+  volumeOn: mdiVolumeHigh,
+  fullscreen: mdiFullscreen,
+  fullscreenExit: mdiFullscreenExit,
+  download: mdiDownload,
+  delete: mdiDeleteOutline,
+  deleteForever: mdiDeleteForeverOutline,
+  restore: mdiDeleteRestore,
+  calendar: mdiCalendarMonthOutline,
+  close: mdiClose,
+  alert: mdiAlertCircleOutline,
+  refresh: mdiRefresh,
+  cctv: mdiCctv,
+  bug: mdiBugOutline,
+  copy: mdiContentCopy,
+};
+
+export const TYPE_ICON: Record<string, string> = {
+  person: mdiWalk,
+  car: mdiCar,
+  cat: mdiPaw,
+  package: mdiPackageVariantClosed,
+  visitor: mdiDoorbell,
+  motion: mdiMotionSensor,
+};
+
+export function icon(path: string, size = 24) {
+  return svg`<svg class="i" viewBox="0 0 24 24" width=${size} height=${size} aria-hidden="true"><path d=${path}></path></svg>`;
+}
+
+export function namedIcon(name: string | undefined, size = 24) {
+  return icon(ICONS[name ?? ""] ?? mdiCctv, size);
+}

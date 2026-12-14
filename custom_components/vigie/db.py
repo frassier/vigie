@@ -506,8 +506,15 @@ class VigieDB:
         before: tuple[int, int] | None = None,
         after: tuple[int, int] | None = None,
     ) -> tuple[list[dict], bool]:
-        """Newest first. `before`/`after` are (ts, id) keyset cursors. Returns (rows, has_more)."""
+        """Newest first. `before`/`after` are (ts, id) keyset cursors. Returns (rows, has_more).
+
+        Without a day range, events dated more than a day ahead (a camera clock problem) are left
+        out of the feed; the calendar still counts them and a day filter shows them.
+        """
         where, args = self._filters(f)
+        if not f.day_from and not f.day_to:
+            where += " AND ts <= ?"
+            args.append(int(time.time()) + 86_400)
         order = "DESC"
         if before:
             where += " AND (ts < ? OR (ts = ? AND id < ?))"

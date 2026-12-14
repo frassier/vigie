@@ -1,0 +1,22 @@
+{
+  "name": "vigie-card",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && node scripts/size.mjs",
+    "watch": "vite build --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lit-labs/virtualizer": "^2.1.0",
+    "@mdi/js": "^7.4.47",
+    "lit": "^3.3.0"
+  },
+  "devDependencies": {
+    "happy-dom": "^17.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

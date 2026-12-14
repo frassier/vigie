@@ -85,9 +85,16 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
 
 ## M2: card MVP
 Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<step>/`, compared with the references; differences are fixed before ticking.
-- [ ] **2.1 Card scaffold.** Vite + Lit + TS; the integration serves the bundle and loads it with `add_extra_js_url`; config validation; i18n FR/EN; theme tokens; "integration missing" state; bundle budget check in the build.
+- [x] **2.1 Card scaffold.** (32.4 KB gz; served via a hashed `add_extra_js_url`; dev dashboard `dashboard-cameras/fil-actualite` created by `tools/dev/setup_dashboard.py`.) Vite + Lit + TS; the integration serves the bundle and loads it with `add_extra_js_url`; config validation; i18n FR/EN; theme tokens; "integration missing" state; bundle budget check in the build.
   Done when: the card renders its header in the dev HA panel view, the bundle size is logged (< 100 KB gz), and the unit tests run.
-- [ ] **2.2 Timeline rows (phone).** Day sections, badges (stacked), title/subtitle, chevron, ⋮, thumbnail row (lazy, async decode, signed `width=320`), timeline line, large title.
+- [x] **2.2 Timeline rows (phone).** Review vs refs 01/02, recorded in `docs/screens/2.2/`.
+  - Matched: large title, day section, badge column with the person/paw stack overlapping like ref 02, title/subtitle sizes and colors, chevron and ⋮ at the right, 82 px rounded thumbnails on the text column, and a spine between badges that stops at the day's last event.
+  - Fixed during the review:
+    - ha-card's text color was hiding titles.
+    - The dev user's language was English.
+    - A far-future event sat on top; it's now kept out of the feed but counted by the calendar.
+    - The location chips were in the wrong order.
+  - P7: 11 requests, max 7.9 KB. Day sections, badges (stacked), title/subtitle, chevron, ⋮, thumbnail row (lazy, async decode, signed `width=320`), timeline line, large title.
   Done when: screenshots match refs 01/02 for layout, sizes, colors and spacing (review notes in the commit), and P7 is logged.
 - [ ] **2.3 Virtualized feed.** Pagination, "large title = current day", sticky behaviour, re-fetching pages with expiring thumbs.
   Done when: P1 < 500 ms and P2 pass at 50,000 files with the measurements logged, and scrolling 18 months reaches the 2020 event.

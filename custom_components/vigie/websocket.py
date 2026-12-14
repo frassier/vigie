@@ -172,9 +172,12 @@ async def ws_config(hass: HomeAssistant, connection, msg) -> None:
         msg["id"],
         {
             "version": VERSION,
+            # HA's storage may sort dict keys: the known locations first, then the others
             "locations": [
-                {"key": k, "name": v, "icon": LOCATION_ICONS.get(k, DEFAULT_LOCATION_ICON)}
-                for k, v in s.locations.items()
+                {"key": k, "name": s.locations[k],
+                 "icon": LOCATION_ICONS.get(k, DEFAULT_LOCATION_ICON)}
+                for k in sorted(s.locations, key=lambda k: (
+                    list(LOCATION_ICONS).index(k) if k in LOCATION_ICONS else 99, k))
             ],
             "types": [{"key": t, "icon": TYPE_ICONS[t]} for t in TYPES],
             "cameras": cams,

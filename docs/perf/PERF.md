@@ -37,6 +37,18 @@ Measured end to end through the real WebSocket API: a hass test client, JSON, an
 | `vigie/events`, page about 6 months deep (keyset cursor) | < 30 ms | **3.5 ms** |
 | `vigie/days`, 13 months (396 days) | < 50 ms | **5.1 ms** |
 
+## P3: card bundle, 2026-12-14
+| Measure | Target | Result |
+|---|---|---|
+| `vigie-card.js` gzipped (Lit + `@lit-labs/virtualizer` + inline MDI icons) | < 100 KB (target 45 KB) | **32.4 KB** (113.7 KB raw) |
+
+## P7: thumbnails, 2026-12-14
+Chrome, dev HA with the 50k set, first screen of the feed, no scrolling.
+| Measure | Target | Result |
+|---|---|---|
+| Thumbnail requests before the first scroll | ≤ 12 | **11** (phone) / **10** (desktop) |
+| Largest 320 px thumbnail | ≤ 25 KB | **7.9 KB** (average 3.4 KB) |
+
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
 2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.

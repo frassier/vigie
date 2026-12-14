@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import time
 from dataclasses import dataclass, field
 from datetime import timedelta, tzinfo
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
@@ -48,6 +50,8 @@ from .trash import Trash
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
+CARD_URL_BASE = "/vigie_static"
+CARD_FILE = "vigie-card.js"
 PROGRESS_THROTTLE = 1.0
 
 
@@ -112,12 +116,40 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # UI only, no YAML
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Domain-level setup: views and websocket commands are registered once."""
+    """Domain-level setup: views, websocket commands and the card's JS are registered once."""
     from . import media, websocket
 
     websocket.async_register(hass)
     media.async_register_views(hass)
+    await _async_register_card(hass)
     return True
+
+
+def _card_hash(path: str) -> str | None:
+    try:
+        with open(path, "rb") as fh:
+            return hashlib.sha1(fh.read()).hexdigest()[:10]
+    except OSError:
+        return None
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the card bundle (code only, no data) and load it in every dashboard.
+
+    The URL carries the bundle's hash, so a new version is never served from a stale cache.
+    """
+    folder = os.path.join(os.path.dirname(__file__), "frontend")
+    version = await hass.async_add_executor_job(_card_hash, os.path.join(folder, CARD_FILE))
+    if version is None:
+        _LOGGER.warning("card bundle missing (%s): the dashboard card won't load", CARD_FILE)
+        return
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL_BASE, folder, cache_headers=True)]
+    )
+    if "frontend" in hass.config.components:
+        from homeassistant.components.frontend import add_extra_js_url
+
+        add_extra_js_url(hass, f"{CARD_URL_BASE}/{CARD_FILE}?v={version}")
 
 
 def _prepare_dirs(media_dir: str, db_dir: str) -> None:
