@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+- Fixed: the selected row's highlight now covers the whole ⋮ circle (rows have room at the top).
+- Fixed: a camera image without type tags in its name no longer adds "Mouvement" to an event that already has types.
+- Added: `tools/jpeg_meta.py`, which shows what a camera JPEG carries besides the picture (read-only).
+
 ## 0.1.1
 - Fixed: in the timeline, the top of the ⋮ button's circle and of the type badges was cut off.
 

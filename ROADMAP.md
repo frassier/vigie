@@ -184,10 +184,14 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 - [ ] **4.4 Performance re-run.** P1–P8 re-measured after the polish; no regressions above 10%.
 - [ ] **4.5 Logo and icon final.** Done when: the brand assets are reviewed in the HA integrations page at both themes (P15).
 - [ ] **4.6 Smart crops of stills (SPEC §10, asked for by the user 2026-12-14).**
-  - **First:**
-    - Wait for real Reolink JPEGs.
-    - With the user's permission, read the metadata of **one copied** JPEG (never an original) for box coordinates.
-    - Ask whether they run Frigate or another detector.
+  - **Settled 2026-12-14:**
+    - A check on one copied camera JPEG found **no metadata at all**. No EXIF/XMP/comment, nothing after the image; a plain full frame.
+    - **The user chose the optional local detection model.**
+    - The user would like **hardware acceleration** if possible.
+      - First ask what the server has (CPU model, `ls /dev/dri`, any Coral).
+      - Start on CPU (≈150 images/day). Offer OpenVINO / iGPU only if it's simple: it needs `/dev/dri` passed to the HA container.
+      - Decide where the runtime lives: inside HA's Python, or a small sidecar container.
+  - **Prerequisite:** the user's own sorting automation must also sort the JPEGs into `sorted/` (details in `docs/NOTES.yours.md`, private).
   - **Then pick the source:** metadata > existing detector > optional local model (off by default).
   - **Build:**
     - Store the box per still and crop the cached thumbnails around it (margin, square). No box → center crop.

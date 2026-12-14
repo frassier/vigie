@@ -120,8 +120,10 @@ export const styles = css`
   .feed { flex: 1; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain;
           scrollbar-width: thin; }
   .split .feed { flex: 0 0 420px; border-right: 1px solid var(--vg-divider); }
+  /* Rows have 10 px of room at the top (--row-top) so the ⋮ circle fits inside the row and its
+     highlight; the heading's padding moves by the same 10 px so the rhythm is unchanged. */
   .dayhead {
-    font-size: 22px; line-height: 28px; font-weight: 600; padding: 26px var(--vg-gutter) 18px;
+    font-size: 22px; line-height: 28px; font-weight: 600; padding: 36px var(--vg-gutter) 8px;
     width: 100%;
   }
 
@@ -131,7 +133,8 @@ export const styles = css`
   /* No paint containment or overflow clip: the ⋮ hover circle starts 10 px above the row and was
      cut off (user report, 2026-12-14). Heights stay fixed, so windowing is unaffected; the text is
      nowrap and the thumbnail strip clips itself. */
-  .ev { position: relative; width: 100%; padding: 0 0 18px; outline: none; contain: layout style; }
+  .ev { --row-top: 10px; position: relative; width: 100%; padding: var(--row-top) 0 calc(18px - var(--row-top));
+        outline: none; contain: layout style; }
   .ev:not(.expanded) { height: 162px; }
   .ev.bare:not(.expanded) { height: 66px; }
   .dayhead { height: 72px; contain: layout paint style; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -141,16 +144,20 @@ export const styles = css`
   @keyframes fresh { from { background: color-mix(in srgb, var(--vg-person) 22%, transparent); } }
   .spine {
     position: absolute; left: calc(var(--vg-gutter) + var(--vg-badge) / 2 - 1px); width: 2px;
-    top: var(--spine-top, 40px); bottom: 0; background: var(--vg-line);
+    top: calc(var(--spine-top, 40px) + var(--row-top, 0px)); bottom: 0; background: var(--vg-line);
   }
   .ev.last .spine { display: none; }
+  /* the bit of line above the badge, joining the previous row (not for a day's first row) */
+  .spine-head { position: absolute; left: calc(var(--vg-gutter) + var(--vg-badge) / 2 - 1px); width: 2px;
+                top: 0; height: var(--row-top); background: var(--vg-line); }
+  .ev.first .spine-head { display: none; }
   /* Expanded (ref 03): the line joins badge and player, then resumes under the stills. */
   .ev.expanded .spine { bottom: auto; height: max(0px, calc(60px - var(--spine-top) - 4px)); }
   .spine-tail { position: absolute; left: calc(var(--vg-gutter) + var(--vg-badge) / 2 - 1px); width: 2px;
                 bottom: 0; height: 12px; background: var(--vg-line); }
   .ev.last .spine-tail { display: none; }
   .badges {
-    position: absolute; left: var(--vg-gutter); top: 0; display: flex; flex-direction: column;
+    position: absolute; left: var(--vg-gutter); top: var(--row-top, 0px); display: flex; flex-direction: column;
     z-index: 1;
   }
   .badge {

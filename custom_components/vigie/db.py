@@ -13,7 +13,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from .names import FLAG_PROBE_FAILED, Parsed
+from .names import FLAG_NO_TAGS, FLAG_PROBE_FAILED, MOTION_BIT, Parsed
 
 SCHEMA_VERSION = 1
 MATCH_MARGIN = 5  # seconds around a clip's [start, end] where a still still belongs to it
@@ -454,14 +454,19 @@ class VigieDB:
         if ev is None:
             return
         rows = self.conn.execute(
-            "SELECT kind, types, ts FROM files WHERE event_id=? AND state='active'", (eid,)
+            "SELECT kind, types, flags, ts FROM files WHERE event_id=? AND state='active'", (eid,)
         ).fetchall()
         if not rows:
             self._delete_event(eid, ch)
             return
+        # A file with no type tags only means "motion" when nothing in the event says more:
+        # a raw camera JPEG (Garage_00_<ts>.jpg) must not turn "Personne" into "Personne, Mouvement".
         types = 0
         for r in rows:
-            types |= r["types"]
+            if not r["flags"] & FLAG_NO_TAGS:
+                types |= r["types"]
+        if types == 0:
+            types = MOTION_BIT
         stills = sum(1 for r in rows if r["kind"] == "still")
         if ev["clip_id"] is None:  # still-only: span its stills
             ts = min(r["ts"] for r in rows)

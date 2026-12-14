@@ -24,7 +24,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 
 const EDITOR = {
   fr: {
@@ -733,8 +733,8 @@ export class VigieCard extends LitElement {
 
   private memo?: {
     events: VgEvent[]; expanded?: string; measured: number; split: boolean;
-    items: FeedItem[]; lastOfDay: Set<string>; offsets: Float64Array; index: Map<string, number>;
-    evPos: Map<string, number>;
+    items: FeedItem[]; lastOfDay: Set<string>; firstOfDay: Set<string>; offsets: Float64Array;
+    index: Map<string, number>; evPos: Map<string, number>;
   };
   private expandedH = 0; // measured height of the expanded row (0 = not measured yet)
   private measuredVersion = 0;
@@ -752,11 +752,13 @@ export class VigieCard extends LitElement {
         && m.measured === this.measuredVersion && m.split === this.split) return m;
     const items: FeedItem[] = [];
     const lastOfDay = new Set<string>();
+    const firstOfDay = new Set<string>();
     let day = "";
     let prev: VgEvent | undefined;
     for (const ev of this.events) {
       if (ev.day !== day) {
         if (prev) lastOfDay.add(prev.key);
+        firstOfDay.add(ev.key);
         day = ev.day;
         items.push({ kind: "day", id: `d-${day}`, day });
       }
@@ -769,7 +771,7 @@ export class VigieCard extends LitElement {
     const evPos = new Map<string, number>();
     items.forEach((it, i) => { if (it.kind === "event") { index.set(it.ev.key, i); evPos.set(it.ev.key, evPos.size + 1); } });
     this.memo = { events: this.events, expanded: this.expanded, measured: this.measuredVersion,
-                  split: this.split, items, lastOfDay, offsets, index, evPos };
+                  split: this.split, items, lastOfDay, firstOfDay, offsets, index, evPos };
     return this.memo;
   }
 
@@ -1079,7 +1081,7 @@ export class VigieCard extends LitElement {
           : html`<h2>${t("empty.none.title")}</h2><p>${t("empty.none.body")}</p>`}
       </div></div>`;
     }
-    const { items, lastOfDay, offsets } = this.feedModel();
+    const { items, lastOfDay, firstOfDay, offsets } = this.feedModel();
     const first = Math.min(this.range.first, items.length - 1);
     const last = Math.min(this.range.last, items.length - 1);
     const win = first <= last ? items.slice(first, last + 1) : [];
@@ -1089,7 +1091,7 @@ export class VigieCard extends LitElement {
             style="transform:translateY(${offsets[first + j]}px)" data-key=${it.kind === "event" ? it.ev.key : nothing}>
           ${it.kind === "day"
             ? html`<div class="dayhead" role="heading" aria-level="2">${dayLabel(it.day, today, this.uiLang, t)}</div>`
-            : this.renderEvent(it.ev, lastOfDay.has(it.ev.key))}</div>`)}
+            : this.renderEvent(it.ev, lastOfDay.has(it.ev.key), firstOfDay.has(it.ev.key))}</div>`)}
       </div>
     </div>`;
   }
@@ -1102,7 +1104,7 @@ export class VigieCard extends LitElement {
       <div class="thumbs"><div class="thumb"></div></div></div>`)}`;
   }
 
-  private renderEvent(ev: VgEvent, last: boolean): TemplateResult {
+  private renderEvent(ev: VgEvent, last: boolean, first = false): TemplateResult {
     const t = this.t;
     const expanded = !this.split && this.expanded === ev.key;
     const selected = this.split && this.selected === ev.key;
@@ -1114,11 +1116,12 @@ export class VigieCard extends LitElement {
     const pos = this.feedModel().evPos.get(ev.key) ?? 0;
     return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
         ${this.menu?.key === ev.key ? "menuopen" : ""}
-        ${last ? "last" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
+        ${last ? "last" : ""} ${first ? "first" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
         role="article" tabindex=${tabbable ? 0 : -1} aria-posinset=${pos} aria-setsize=${this.hasMore ? -1 : this.events.length}
         aria-label="${title}, ${dayLabel(ev.day, todayIn(this.tz), this.uiLang, t)}, ${ev.time}, ${this.locName(ev.location)}"
         @focus=${(e: FocusEvent) => { if (e.target === e.currentTarget && this.selected !== ev.key) this.selected = ev.key; }}
         data-key=${ev.key}>
+      <div class="spine-head"></div>
       <div class="spine" style="--spine-top:${spineTop}px"></div>
       <div class="badges">${ev.types.map((k) => html`<span class="badge t-${k}">${icon(TYPE_ICON[k], 19)}</span>`)}</div>
       <div class="head">

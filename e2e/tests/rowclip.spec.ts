@@ -19,22 +19,26 @@ test("row edges don't clip the ⋮ circle or the badges", async ({ page }, info)
     const out: string[] = [];
     const rows = [...root.querySelectorAll<HTMLElement>(".ev:not(.expanded)")].slice(0, 12);
     for (const row of rows) {
-      const cs = getComputedStyle(row);
-      const clips = cs.overflow !== "visible" || /paint|strict|content/.test(cs.contain);
-      if (!clips) continue;
+      // Inside the row's box = inside its highlight (selected/expanded/menu) and never clipped.
       const r = row.getBoundingClientRect();
       for (const el of row.querySelectorAll<HTMLElement>(".actions .iconbtn, .badge")) {
         const b = el.getBoundingClientRect();
         if (b.top < r.top - 0.5 || b.left < r.left - 0.5 || b.right > r.right + 0.5) {
-          out.push(`${el.className} at ${Math.round(b.top - r.top)}px from the row top is clipped`);
+          out.push(`${el.className} at ${Math.round(b.top - r.top)}px from the row top sticks out of the row`);
         }
       }
+      // The line joins the previous row, except on a day's first row.
+      const head = row.querySelector<HTMLElement>(".spine-head");
+      const shown = !!head && getComputedStyle(head).display !== "none" && head.getBoundingClientRect().height > 0;
+      const first = row.classList.contains("first");
+      if (shown === first) out.push(`line above the badge ${shown ? "shown on a day's first row" : "missing"}`);
     }
     return out;
   });
   expect(problems).toEqual([]);
 
-  // Visual check: hover the ⋮ of the second row (its circle reaches above the row).
+  // Visual check: on desktop, select the second row (highlight) and hover its ⋮.
+  if (info.project.name.includes("desktop")) await c.locator(".ev").nth(1).locator(".titles").click();
   const btn = c.locator(".ev").nth(1).locator(".actions .iconbtn").first();
   await btn.hover();
   await page.waitForTimeout(300);

@@ -50,6 +50,18 @@ def test_clip_then_stills(db):
     assert ev["types"] == 0b101  # person | cat
 
 
+def test_untagged_still_does_not_add_motion(db):
+    """A raw camera JPEG (no tags) joins the clip without turning it into "…, Mouvement"."""
+    add(db, CLIP, "Garage_00_20261213100003.jpg")
+    [ev] = events(db)
+    assert ev["stills"] == 1 and ev["types"] == 0b1  # person only
+    # still-only, untagged: motion; once a tagged clip arrives, the clip's types win
+    add(db, "Garage_00_20261213120001.jpg")
+    assert events(db)[1]["types"] == 0b100000  # motion
+    add(db, "Garage_00_20261213120000_cour_car.mp4")
+    assert events(db)[1]["types"] == 0b10  # car
+
+
 def test_stills_then_clip_merges(db):
     ch = add(db, S1, S2)
     assert len(ch.added) == 1  # one still-only event

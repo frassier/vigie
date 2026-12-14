@@ -24,7 +24,10 @@ Re-read this, ROADMAP.md and the relevant SPEC.md section at the start of every 
 **Data and credentials**
 - Test only with self-generated data. Real recordings only with explicit permission, as copies, never modified.
 - Never read browser data, saved passwords, credentials, tokens, SSH keys or `.env` files outside the project. Never ask for the user's HA token or server password.
-- **Never use the "Home Assistant" MCP connector tools (`ha_*`).** They may point at the user's real HA. All HA testing happens in the local dev HA (http://localhost:8124).
+- **"Home Assistant" MCP connector tools (`ha_*`) = the user's real HA.**
+  - Never use them for testing; all HA testing happens in the local dev HA (http://localhost:8124).
+  - Read-only lookups only when the user asks for one. On 2026-12-14 they asked me to look up their clip-sorting automation.
+  - Never change anything there without the user's explicit OK for that exact change.
 
 **Screenshots and logs**
 - Screenshots only of the test browser or app, never the full desktop.
@@ -134,6 +137,9 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Background scans resume from a cursor; they never restart from the top.** A rescan over finished work is quadratic: it held HA at ~58% CPU. Counts over the whole index run at most once a minute. Rule: any background loop must end its pass when it finds no *real* work; failed items must not keep it busy.
 - 2026-12-14: **Rule: never build `Intl.*` formatters in render paths.** Use the caches in `format.ts`: per-row labels with fresh formatters cut P2 from 58 to 42 fps at 4×. Always measure P2 with a **warm** cache (thumbnails ready), the realistic case.
 - 2026-12-14: **A plain HA config doesn't need `allowlist_external_dirs`** for `/media` (P14). INSTALL.md keeps it as a fallback note.
+- 2026-12-14: **Rows have 10 px of room at the top** (`--row-top`), so the ⋮ circle sits inside the row's highlight (user report, 0.1.1 → 0.1.2). The day heading's padding moves by the same amount, so the rhythm is unchanged. `.spine-head` draws the line above the badge, except on a day's first row (`.first`). The e2e test `rowclip.spec.ts` guards it.
+- 2026-12-14: **An untagged file only means "motion" when nothing else in the event has types.** Raw camera JPEGs (`Garage_00_<ts>.jpg`) would otherwise turn "Personne" into "Personne, Mouvement".
+- 2026-12-14: **The user's own sorting automation** (not part of Vigie) moves clips into `sorted/` and adds the location and type tags. It only handles `.mp4` so far, so camera JPEGs stay unsorted. The details are in `docs/NOTES.yours.md` (git-ignored, private); never copy them into tracked files.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
