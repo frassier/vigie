@@ -155,6 +155,9 @@ class Indexer:
         self._ignore_gone: dict[str, float] = {}  # names Vigie itself moves out (trash)
         self._ignore_new: dict[str, float] = {}  # names Vigie itself moves back in (restore)
         self._stable_task: asyncio.Task | None = None
+        # Indexing/removal jobs started by file events: cancelled and awaited on stop, so none
+        # can touch the store after it closes (found by CI's slower runner).
+        self._jobs: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------------ helpers
     def _emit(self, ch: Changes) -> None:
@@ -389,6 +392,12 @@ class Indexer:
         self._timers.clear()
         if self._stable_task:
             self._stable_task.cancel()
+        jobs = [t for t in self._jobs if not t.done()]
+        for t in jobs:
+            t.cancel()
+        if jobs:
+            await asyncio.gather(*jobs, return_exceptions=True)
+        self._jobs.clear()
         self._pending.clear()
         self._opened.clear()
         self._ready.clear()
@@ -441,6 +450,8 @@ class Indexer:
 
     @callback
     def _fs_event(self, kind: str, src: str, dest: str | None) -> None:
+        if self._stopped:  # late events queued before the observer stopped
+            return
         if kind == "moved":
             out_name = self._name_in_media(src)
             in_name = self._name_in_media(dest)
@@ -494,15 +505,22 @@ class Indexer:
             )
 
     def _gone(self, name: str) -> None:
-        if self._ignored(self._ignore_gone, name):
+        if self._stopped or self._ignored(self._ignore_gone, name):
             return
-        self.hass.async_create_task(self._async_gone(name), eager_start=True)
+        self._track(self.hass.async_create_task(self._async_gone(name), eager_start=True))
+
+    def _track(self, task: asyncio.Task) -> None:
+        if self._stopped:
+            task.cancel()
+            return
+        self._jobs.add(task)
+        task.add_done_callback(self._jobs.discard)
 
     async def _async_gone(self, name: str) -> None:
         self._emit(await self.store.call("mark_gone", [name]))
 
     def _mark_ready(self, name: str) -> None:
-        if self._ignored(self._ignore_new, name):
+        if self._stopped or self._ignored(self._ignore_new, name):
             return
         self._ready.add(name)
         if self._flush_handle is None:
@@ -512,7 +530,13 @@ class Indexer:
     def _flush(self) -> None:
         self._flush_handle = None
         names, self._ready = self._ready, set()
-        self.hass.async_create_background_task(self._index_names(names), "vigie index new files")
+        if self._stopped:
+            return
+        self._track(
+            self.hass.async_create_background_task(
+                self._index_names(names), "vigie index new files"
+            )
+        )
 
     async def _stability_loop(self) -> None:
         """Files without a close-write event are indexed once their size is stable."""

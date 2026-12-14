@@ -65,10 +65,29 @@ async def test_growing_file_is_not_indexed_before_close(hass, entry, media):
     finally:
         f.close()
     await indexed(hass, entry, NAME)
-    # the probe saw the complete file
-    row = entry.runtime_data.store.db.conn.execute(
-        "SELECT duration, probed FROM files WHERE name=?", (NAME,)).fetchone()
-    assert row[1] == 1 and row[0] and row[0] > 1
+    # the probe saw the complete file (it runs just after the name appears: wait for it)
+    q = "SELECT duration, probed FROM files WHERE name=?"
+    t = time.monotonic()
+    while (row := entry.runtime_data.store.db.conn.execute(q, (NAME,)).fetchone())[1] != 1:
+        assert time.monotonic() - t < 10, "probe never ran"
+        await asyncio.sleep(0.05)
+    assert row[0] and row[0] > 1
+
+
+async def test_unload_while_indexing_a_new_file_is_clean(hass, entry, media):
+    """A job started by a file event must not touch the index after unload closes it."""
+    await setup(hass, entry)
+    ix = entry.runtime_data.indexer
+    put(media, NAME)
+    ix._mark_ready(NAME)
+    ix._flush_handle.cancel()
+    ix._flush()  # starts the indexing job now
+    assert ix._jobs
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not ix._jobs
+    ix._flush()  # a late flush after stop starts nothing
+    assert not ix._jobs
+    await hass.async_block_till_done()
 
 
 async def test_external_delete_removes_event(hass, entry, media):
@@ -82,7 +101,8 @@ async def test_external_delete_removes_event(hass, entry, media):
         assert time.monotonic() - t < 5
         await asyncio.sleep(0.05)
     ev = entry.runtime_data.store.db.conn.execute(
-        "SELECT COUNT(*) FROM events WHERE state='active'").fetchone()[0]
+        "SELECT COUNT(*) FROM events WHERE state='active'"
+    ).fetchone()[0]
     assert ev == 0
 
 
