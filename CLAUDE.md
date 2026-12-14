@@ -96,6 +96,7 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Thumbnail links** are signed inside the `vigie/events` list response. Clip links are signed only on demand.
 - 2026-12-14: **Breakpoints** come from the card's own width (720 px), not the viewport.
 - 2026-12-14: **Expanded row colors.** The expanded row uses `#161A22`. The lighter `#2A2F3A` from ref 05 appears only while the ⋮ menu is open, because ref 04 shows no lighter background when no menu is open.
+- 2026-12-14: **Commit identity.** Commits are made by `Vigie dev <vigie-dev@localhost>`, a neutral placeholder that keeps the user's identity out of the public repo. Before pushing, the user can keep it or rewrite it (INSTALL.md will say how).
 - 2026-12-14: **Day text on the server.** `day` and `time` strings are computed on the server in HA's time zone, so every client shows the same values.
 
 ## Status
