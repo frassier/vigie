@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1
+- Fixed: in the timeline, the top of the ⋮ button's circle and of the type badges was cut off.
+
 ## 0.1.0: first version (MVP)
 
 **Timeline card**

@@ -1640,8 +1640,11 @@ const Vi = ee`
   /* Windowing (src/window.ts): row heights are exact, so these values must match H_* there. */
   .spacer { position: relative; width: 100%; }
   .slot { position: absolute; top: 0; left: 0; right: 0; contain: layout style; }
-  .ev { position: relative; width: 100%; padding: 0 0 18px; outline: none; contain: layout paint style; }
-  .ev:not(.expanded) { height: 162px; overflow: hidden; }
+  /* No paint containment or overflow clip: the ⋮ hover circle starts 10 px above the row and was
+     cut off (user report, 2026-12-14). Heights stay fixed, so windowing is unaffected; the text is
+     nowrap and the thumbnail strip clips itself. */
+  .ev { position: relative; width: 100%; padding: 0 0 18px; outline: none; contain: layout style; }
+  .ev:not(.expanded) { height: 162px; }
   .ev.bare:not(.expanded) { height: 66px; }
   .dayhead { height: 72px; contain: layout paint style; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ev.expanded, .ev.selected { background: var(--vg-surface); }
@@ -1665,7 +1668,7 @@ const Vi = ee`
   .badge {
     width: var(--vg-badge); height: var(--vg-badge); border-radius: 50%; display: grid; place-items: center;
     background: var(--b-bg) padding-box; color: var(--b-fg); border: 2px solid var(--vg-bg);
-    margin: -2px; /* the ring sits outside the 33 px disc, like Netatmo's gap */
+    margin: 0 -2px -2px; /* the ring sits outside the 33 px disc, like Netatmo's gap; not above the row */
   }
   .ev.expanded .badge, .ev.selected .badge { border-color: var(--vg-surface); }
   .badge + .badge { margin-top: -16px; }
@@ -1964,7 +1967,7 @@ var Ni = Object.defineProperty, $ = (r, e, t, s) => {
     (n = r[o]) && (i = n(e, t, i) || i);
   return i && Ni(e, t, i), i;
 };
-const ge = "0.1.0", Ii = {
+const ge = "0.1.1", Ii = {
   fr: {
     title: "Titre",
     theme: "Thème",
