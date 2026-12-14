@@ -32,7 +32,8 @@
       "folder_not_allowed": "Ce dossier n'est pas autorisé. Ajoutez-le à `allowlist_external_dirs` (ou `media_dirs`) dans configuration.yaml, puis redémarrez.",
       "folder_not_absolute": "Utilisez un chemin absolu, commençant par /.",
       "folder_inside_media": "Ce dossier doit être hors du dossier des enregistrements : Vigie n'y écrit jamais.",
-      "parent_missing": "Le dossier parent n'existe pas.",
+      "parent_missing": "Ni ce dossier ni ses parents n'existent : vérifiez le chemin et les volumes Docker.",
+      "folder_not_writable": "Home Assistant ne peut pas créer ce dossier ni y écrire. Vérifiez les droits de l'utilisateur du conteneur (PUID/PGID).",
       "bad_mapping": "Chaque ligne doit être de la forme `nom = valeur`.",
       "empty_mapping": "Ajoutez au moins une caméra.",
       "bad_location_key": "Les clés d'emplacement n'utilisent que des minuscules, chiffres et _ (par ex. cour, abri)."
@@ -67,7 +68,8 @@
       "folder_not_allowed": "Ce dossier n'est pas autorisé. Ajoutez-le à `allowlist_external_dirs` (ou `media_dirs`) dans configuration.yaml, puis redémarrez.",
       "folder_not_absolute": "Utilisez un chemin absolu, commençant par /.",
       "folder_inside_media": "Ce dossier doit être hors du dossier des enregistrements : Vigie n'y écrit jamais.",
-      "parent_missing": "Le dossier parent n'existe pas.",
+      "parent_missing": "Ni ce dossier ni ses parents n'existent : vérifiez le chemin et les volumes Docker.",
+      "folder_not_writable": "Home Assistant ne peut pas créer ce dossier ni y écrire. Vérifiez les droits de l'utilisateur du conteneur (PUID/PGID).",
       "bad_mapping": "Chaque ligne doit être de la forme `nom = valeur`.",
       "empty_mapping": "Ajoutez au moins une caméra.",
       "bad_location_key": "Les clés d'emplacement n'utilisent que des minuscules, chiffres et _ (par ex. cour, abri)."

@@ -70,8 +70,16 @@ def _check_folders(hass: HomeAssistant, media: str, trash: str, cache: str) -> d
         real = os.path.realpath(path)
         if real == media_r or real.startswith(media_r + os.sep):
             errors[key] = "folder_inside_media"  # never write into the recordings folder
-        elif not os.path.isdir(os.path.dirname(real.rstrip(os.sep)) or os.sep):
+            continue
+        # Vigie creates missing folders: the nearest existing ancestor must be a real,
+        # writable folder (not the filesystem root, which means "wrong mount").
+        anc = real
+        while not os.path.exists(anc):
+            anc = os.path.dirname(anc)
+        if anc == os.sep or not os.path.isdir(anc):
             errors[key] = "parent_missing"
+        elif not os.access(anc, os.W_OK | os.X_OK):
+            errors[key] = "folder_not_writable"
     return errors
 
 

@@ -32,7 +32,8 @@
       "folder_not_allowed": "This folder isn't allowed. Add it to `allowlist_external_dirs` (or `media_dirs`) in configuration.yaml, then restart.",
       "folder_not_absolute": "Use an absolute path, starting with /.",
       "folder_inside_media": "This folder must be outside the recordings folder: Vigie never writes there.",
-      "parent_missing": "The parent of this folder doesn't exist.",
+      "parent_missing": "Neither this folder nor its parents exist: check the path and your Docker volume mounts.",
+      "folder_not_writable": "Home Assistant can't create or write this folder. Check the permissions for the container's user (PUID/PGID).",
       "bad_mapping": "Each line must look like `name = value`.",
       "empty_mapping": "Add at least one camera.",
       "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri)."
@@ -67,7 +68,8 @@
       "folder_not_allowed": "This folder isn't allowed. Add it to `allowlist_external_dirs` (or `media_dirs`) in configuration.yaml, then restart.",
       "folder_not_absolute": "Use an absolute path, starting with /.",
       "folder_inside_media": "This folder must be outside the recordings folder: Vigie never writes there.",
-      "parent_missing": "The parent of this folder doesn't exist.",
+      "parent_missing": "Neither this folder nor its parents exist: check the path and your Docker volume mounts.",
+      "folder_not_writable": "Home Assistant can't create or write this folder. Check the permissions for the container's user (PUID/PGID).",
       "bad_mapping": "Each line must look like `name = value`.",
       "empty_mapping": "Add at least one camera.",
       "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri)."

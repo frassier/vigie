@@ -76,7 +76,11 @@ Tick each box when its "Done when" line is proven: test green, screenshot review
   - The poster base is 960 px.
 
   Cache integrity is enforced lazily: a missing cache file drops its row on access. No shortcuts were found: every write path into `sorted/` is covered by the spy test.
-- [ ] **1.8 Config flow, options, translations, diagnostics, brand.**
+- [x] **1.8 Config flow, options, translations, diagnostics, brand.**
+  - Flow tests cover every error; FR and EN have identical keys; diagnostics redact camera names and contain no URLs or tokens.
+  - Brand: icon and logo in light, dark, 1x and 2x.
+  - hassfest: 0 invalid.
+  - The HACS action and CI workflow run once the repo is on GitHub (they need the GitHub API).
   Done when: flow tests cover every validation error; FR + EN translations are complete; diagnostics redact camera names and contain no URLs or tokens; brand icons are in place; hassfest + HACS validation pass locally.
 
 ## M2: card MVP

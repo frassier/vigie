@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -106,6 +107,8 @@ class VigieRuntime:
 
 
 type VigieConfigEntry = ConfigEntry[VigieRuntime]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # UI only, no YAML
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
