@@ -14,6 +14,7 @@ services:
     volumes:
       - ./ha-config:/config                                  # generated from dev/ha-template by dev/setup.sh (git-ignored)
       - ../custom_components/vigie:/config/custom_components/vigie
+      - ha_vigie_db:/config/vigie                            # index DB on a Linux volume: SQLite on a Windows bind mount is very slow
       - media:/media                                         # Linux-side volume: inotify works like on the server
     ports:
       - "127.0.0.1:8124:8123"                               # localhost only
@@ -40,6 +41,7 @@ services:
 volumes:
   media:
     name: vigie-media
+  ha_vigie_db:
   venv:
   card_node_modules:
   e2e_node_modules:

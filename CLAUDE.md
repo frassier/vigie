@@ -116,6 +116,9 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - Numbers are in `docs/perf/PERF.md`.
 - 2026-12-14: **Test data scenes** are box-drawn (ground, wall, door, a person-like block) with light noise, gray IR at night, and an OSD-style label. Flat colors looked nothing like camera stills as thumbnails, and a noise/gradient attempt failed.
 
+- 2026-12-14: **Dev DB volume.** The dev HA keeps `/config/vigie` (the index DB) on a Docker volume. On the Windows bind mount, SQLite made the name pass about 25× slower: 5% after 45 s, against all 66,597 files in about 30 s on the volume. The user's server has native ext4, but a slow `/config` disk (NAS/SD) would slow indexing, so this goes on the user checklist.
+- 2026-12-14: **Dev HA setup.** The dev HA's Vigie entry is created through the real config flow by `tools/dev/setup_entry.py`, which is idempotent.
+
 ## How to run things (devbox)
 Run these from the repo root on Windows:
 - **Containers:** `docker compose -f dev/compose.yaml up -d` (ha + devbox). The HA UI is at http://localhost:8124; log in with `HA_ADMIN_USER` / `HA_ADMIN_PASS` from `dev/.env.test`.

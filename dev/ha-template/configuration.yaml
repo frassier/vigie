@@ -22,6 +22,3 @@ http:
   # Realistic: the user may run with IP bans on. The card must never retry signed URLs in a loop.
   ip_ban_enabled: true
   login_attempts_threshold: 100
-
-# SPIKE 1 wiring (removed when the config flow lands, ROADMAP 1.8)
-vigie:
