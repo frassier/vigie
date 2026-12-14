@@ -137,6 +137,11 @@ export const styles = css`
     top: var(--spine-top, 40px); bottom: 0; background: var(--vg-line);
   }
   .ev.last .spine { display: none; }
+  /* Expanded (ref 03): the line joins badge and player, then resumes under the stills. */
+  .ev.expanded .spine { bottom: auto; height: max(0px, calc(60px - var(--spine-top) - 4px)); }
+  .spine-tail { position: absolute; left: calc(var(--vg-gutter) + var(--vg-badge) / 2 - 1px); width: 2px;
+                bottom: 0; height: 12px; background: var(--vg-line); }
+  .ev.last .spine-tail { display: none; }
   .badges {
     position: absolute; left: var(--vg-gutter); top: 0; display: flex; flex-direction: column;
     z-index: 1;

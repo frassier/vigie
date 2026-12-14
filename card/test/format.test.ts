@@ -10,6 +10,9 @@ describe("dates in HA's time zone", () => {
     expect(todayIn("Europe/Paris", d)).toBe("2026-12-14");
     expect(todayIn("UTC", d)).toBe("2026-12-13");
   });
+  it("always returns YYYY-MM-DD, whatever the engine's locale data", () => {
+    expect(todayIn("Europe/Paris", new Date("2026-01-05T10:00:00Z"))).toMatch(/^2026-01-05$/);
+  });
   it("adds days across months and DST", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(addDays("2026-03-28", 1)).toBe("2026-03-29");

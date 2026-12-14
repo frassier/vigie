@@ -107,7 +107,13 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
   - Fixed: the indexing banner said "probing" while scanning and promised file counts the push messages don't carry; it now shows a percentage.
   - The spec's §6.1 now describes the exact windowing; the diagnostic profile test is cleaned up.
   - Known and scheduled: editor labels (2.10), detail pane (2.8), calendar and Today button in the header (2.6).
-- [ ] **2.4 Expand + player.** Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
+- [x] **2.4 Expand + player.** Review vs refs 03/04 is in `docs/screens/2.4/`.
+  - Matched: lighter expanded row, full-width rounded player, centered translucent play, mute top-right, fullscreen bottom-right, stills row on the left edge, and the big title switching to the day.
+  - Fixed during the review: the spine crossed the player (now two segments, like the ref).
+  - Fixed: WebKit threw "Invalid Date" because the `en-CA` locale layout isn't portable; dates now use `formatToParts`.
+  - P8 asserted.
+  - Play and seek to 80% work in Chrome and WebKit; HEVC shows the format message in Chrome and plays in WebKit.
+  - Re-sign-once is unit-tested. Inline expansion, one video at a time, mute, fullscreen chain, progress bar, HEVC probe + message, re-sign-once.
   Done when: screenshots match refs 03/04; P8 is asserted; Playwright plays and seeks in Chromium and WebKit through the card; the unsupported-HEVC path is shown via a forced probe.
 - [ ] **2.5 ⋮ menu, download, delete, undo, Corbeille.**
   Done when: the screenshot matches ref 05; e2e covers delete → undo → restore → delete → purge from the Corbeille as admin; a non-admin user sees no delete items.

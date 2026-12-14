@@ -2,8 +2,11 @@ import type { Lang } from "./i18n";
 
 /** Today's date (YYYY-MM-DD) in HA's time zone. */
 export function todayIn(tz: string, now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(now);
+  // formatToParts, not a locale's layout: WebKit's "en-CA" isn't YYYY-MM-DD (it threw "Invalid Date")
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(now);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 export function addDays(day: string, n: number): string {

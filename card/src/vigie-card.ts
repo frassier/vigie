@@ -6,6 +6,7 @@ import { Diag } from "./diag";
 import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { I, TYPE_ICON, icon, namedIcon } from "./icons";
+import "./player";
 import { styles, tokens } from "./styles";
 import { H_DAY, H_EVENT, H_EVENT_BARE, buildOffsets, indexAt, visibleRange } from "./window";
 import {
@@ -106,6 +107,11 @@ export class VigieCard extends LitElement {
   }
 
   // ------------------------------------------------------------------ lifecycle
+  constructor() {
+    super();
+    this.addEventListener("vg-download", (e) => void this.download((e as CustomEvent).detail.key));
+  }
+
   connectedCallback() {
     super.connectedCallback();
     performance.mark("vigie:connected");
@@ -499,6 +505,11 @@ export class VigieCard extends LitElement {
           ${this.renderFeed(today)}
           ${this.split ? this.renderDetail() : nothing}
         </div>
+        ${this.toast
+          ? html`<div class="toast" role="status">${this.toast.msg}
+              ${this.toast.action ? html`<button @click=${() => { const a = this.toast?.action; this.toast = undefined; a?.run(); }}>
+                ${this.toast.action.label}</button>` : nothing}</div>`
+          : nothing}
         ${this.pending && this.load === "ready"
           ? html`<button class="pill" @click=${this.showPending}>
               ${this.pending === 1 ? t("new_event") : t("new_events", { n: this.pending })}</button>`
@@ -604,8 +615,49 @@ export class VigieCard extends LitElement {
           <button class="iconbtn" aria-label=${t("more")} aria-haspopup="menu">${icon(I.dots)}</button>
         </div>
       </div>
+      ${expanded ? html`<div class="player-wrap">${this.renderPlayer(ev, false)}</div>` : nothing}
       ${this.renderThumbs(ev)}
+      ${expanded ? html`<div class="spine-tail"></div>` : nothing}
     </div>`;
+  }
+
+  private renderPlayer(ev: VgEvent, autoplay: boolean) {
+    if (!ev.has_clip) return html`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
+    const poster = ev.thumbs[0] ? this.thumbSrc(ev.thumbs[0].src, 640) : "";
+    return html`<vigie-player .ev=${ev} .api=${this.api} .diag=${this.diag} .t=${this.t}
+      poster=${poster} ?autoplay=${autoplay}></vigie-player>`;
+  }
+
+  private async download(key: string) {
+    try {
+      const r = await this.api.sign(key, "download");
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+      const iosMajor = Number(/OS (\d+)_/.exec(navigator.userAgent)?.[1] ?? 99);
+      if (ios && iosMajor < 17) {
+        window.open(r.url, "_blank", "noopener"); // older iOS app: let the browser handle it
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = r.url;
+      a.download = "";
+      a.rel = "noopener";
+      this.renderRoot.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      this.diag.error("download", err);
+      this.showToast(this.t(errorKey(err)));
+    }
+  }
+
+  // toasts (SPEC §6.4): one at a time, optional action
+  @state() private toast?: { msg: string; action?: { label: string; run: () => void } };
+  private toastTimer?: number;
+
+  private showToast(msg: string, action?: { label: string; run: () => void }, ms = 8000) {
+    window.clearTimeout(this.toastTimer);
+    this.toast = { msg, action };
+    this.toastTimer = window.setTimeout(() => { this.toast = undefined; }, ms);
   }
 
   private renderThumbs(ev: VgEvent) {
