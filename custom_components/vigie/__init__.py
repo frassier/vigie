@@ -39,6 +39,7 @@ from .const import (
     OPT_LINK_TTL_MIN,
     OPT_RECONCILE_MIN,
     OPT_RETENTION_DAYS,
+    OPT_SMART_CROP,
     OPT_WATCH_MODE,
     SIGNAL_CHANGES,
     SIGNAL_PROGRESS,
@@ -69,6 +70,7 @@ class Settings:
     reconcile_min: int
     default_clip_s: int
     watch_mode: str
+    smart_crop: bool
 
     @classmethod
     def from_entry(cls, entry: ConfigEntry) -> Settings:
@@ -87,6 +89,7 @@ class Settings:
             reconcile_min=int(o[OPT_RECONCILE_MIN]),
             default_clip_s=int(o[OPT_DEFAULT_CLIP_S]),
             watch_mode=str(o[OPT_WATCH_MODE]),
+            smart_crop=bool(o[OPT_SMART_CROP]),
         )
 
 
@@ -230,6 +233,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
 
     async def _daily_purge(_now) -> None:
         await trash.async_auto_purge()
+        await store.call("detect_prune")
 
     entry.async_on_unload(async_track_time_change(hass, _daily_purge, hour=3, minute=30, second=0))
 
@@ -247,6 +251,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     entry.async_create_background_task(hass, _initial(), "vigie initial scan")
 
     if settings.background_jobs and cache.enabled:
+        if settings.smart_crop:
+            from .smartcrop import SmartCrop
+
+            cache.smart = SmartCrop(store, settings.media_dir, on_changes, runtime.record_error)
         entry.async_create_background_task(
             hass,
             cache.async_backfill(lambda: True, time.time),
@@ -255,7 +263,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
 
         @callback
         def _wake_cache(ch: Changes) -> None:
-            if ch.added:
+            # "updated" too: a new still joining an existing event needs its smart crop
+            if ch.added or ch.updated:
                 cache.wake()
 
         entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_cache))

@@ -540,6 +540,8 @@ Each line is checked by an automated test or script whose results are logged in 
 - Deep links: `#vigie=e:<key>` opens and expands an event; a notification action URL helper (service `vigie.event_url`).
 - Multi-select delete.
 
+**Built in M4 (4.6, 0.2.0):** source 3 below, a bundled YOLOX-Tiny run by numpy in a separate low-priority process. It's on by default, since nothing needs installing; details are in CLAUDE.md's decision log.
+
 **Moved into M4 (user, 2026-12-14): smart crops** of stills around the detection (Netatmo-like). The box doesn't come from the file names, so it needs one of these sources:
 - **Source, in order of preference:**
   1. Box coordinates in Reolink's JPEG metadata (EXIF/XMP/comment), if any.

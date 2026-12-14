@@ -10,6 +10,8 @@ dev = [
   "pytest-homeassistant==2026.12.2",
   "watchdog==6.0.0",  # what lscr.io/linuxserver/homeassistant:2026.12.2 ships
   "ruff",
+  "onnx>=1.23.2",
+  "onnxruntime>=1.32.0",
 ]
 
 [tool.uv]

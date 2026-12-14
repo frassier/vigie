@@ -58,7 +58,8 @@
           "background_jobs": "Prepare thumbnails and streamable copies in the background",
           "reconcile_min": "Full folder check every",
           "default_clip_s": "Assumed clip length when unknown",
-          "watch_mode": "How to detect new files"
+          "watch_mode": "How to detect new files",
+          "smart_crop": "Crop thumbnails around the detected person, vehicle or animal"
         }
       }
     },

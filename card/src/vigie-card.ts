@@ -12,7 +12,7 @@ import "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
 import { styles, tokens } from "./styles";
-import { H_DAY, H_EVENT, H_EVENT_BARE, buildOffsets, indexAt, visibleRange } from "./window";
+import { H_DAY, H_EVENT, H_EVENT_BARE, OVERSCAN, buildOffsets, indexAt, visibleRange } from "./window";
 import {
   TYPE_KEYS,
   type CardConfig,
@@ -24,7 +24,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.1.2";
+const VERSION = "0.2.0";
 
 const EDITOR = {
   fr: {
@@ -92,6 +92,7 @@ export class VigieCard extends LitElement {
   private unsub?: () => Promise<void>;
   private ro?: ResizeObserver;
   private started = false;
+  private everScrolled = false; // overscan only after the first scroll (see updateRange)
   private gen = 0; // bumps on every reload: late responses of older loads are dropped
 
   // ------------------------------------------------------------------ Lovelace API
@@ -804,7 +805,10 @@ export class VigieCard extends LitElement {
     // the menu is anchored to a row: close it once the feed has really moved
     if (this.menu && Math.abs(top - this.menuScrollTop) > 24) this.menu = undefined;
     const { items, offsets } = this.feedModel();
-    const r = visibleRange(offsets, top, this.viewH);
+    // No overscan before the first scroll: only rows on screen load their thumbnails, which saves
+    // mobile data on every opening (P7). Once the feed moves, render ahead for smooth scrolling.
+    if (top > 0) this.everScrolled = true;
+    const r = visibleRange(offsets, top, this.viewH, this.everScrolled ? OVERSCAN : 0);
     if (r.first !== this.range.first || r.last !== this.range.last) this.range = r;
     const s = top > 4;
     if (s !== this.scrolled) this.scrolled = s;

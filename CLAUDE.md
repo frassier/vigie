@@ -147,6 +147,14 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - **Plan:** a bundled YOLOX model (Apache-2.0), converted offline to a small graph plus weights, run by a minimal **numpy** interpreter. It must match onnxruntime's output in devbox.
   - No iGPU from inside HA: that would need a sidecar container.
   - **The user accepts a separate Docker container** if HA can't run it (2026-12-14). It's the fallback, and the way to use the iGPU (OpenVINO).
+- 2026-12-14: **Smart crops (4.6) design.**
+  - **Model:** `detect/model/yolox_tiny.{json,npz}` (fp16) from `tools/convert_model.py`. `detect/runtime.py` is the numpy interpreter (ops: Conv incl. depthwise, Sigmoid, Mul, Add, Concat, Slice, MaxPool, Resize nearest ×2, Reshape, Transpose).
+  - **Worker:** `detect/worker.py` runs as a **separate process**: `sys.executable`, nice 10, OPENBLAS 1 thread, JSON lines over stdin/stdout. It can't stall HA's loop (no shared GIL) and a crash stays isolated. It imports no HA code; `yolox.py`/`crop.py` fall back to top-level imports.
+  - **Storage:** table `detections(file_id, model, at, ms, boxes, crop, error)`. `MODEL_ID` is stored per row: a new model re-detects everything.
+  - **Thumbnails:** cropped variants are `t{w}c` / `p{w}c`, for w ≤ 320 only. The video poster (640) and the lightbox (1280) stay whole.
+  - **Order:** the backfill runs posters, then detection, then remux. Changes with "updated" events wake it too.
+  - **Error handling:** a worker that returns nothing marks smart crop broken until restart (no retry loop). Per-image errors are stored, never retried.
+  - **Tests:** they use HA's demo-camera photos (`homeassistant/components/demo/demo_*.jpg`), which ship with the test package. No downloaded or copyrighted test images live in the repo.
 - 2026-12-14: **The "Mouvement" icon is `mdi:motion`** (speed lines). `mdi:motion-sensor`'s running figure looked like "Personne" (user).
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 

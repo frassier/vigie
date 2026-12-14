@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS journal(
   id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user_id TEXT, action TEXT NOT NULL, file TEXT,
   src TEXT, dst TEXT, ok INTEGER NOT NULL, error TEXT);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS detections(
+  file_id INTEGER PRIMARY KEY, model TEXT NOT NULL, at INTEGER NOT NULL, ms INTEGER,
+  boxes TEXT, crop TEXT, error TEXT);
 CREATE INDEX IF NOT EXISTS ev_feed ON events(state, ts DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ev_day ON events(state, day);
 CREATE INDEX IF NOT EXISTS ev_loc ON events(state, location, ts DESC);
@@ -812,6 +815,88 @@ class VigieDB:
             " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=f.id AND c.variant=?)",
             (variant,),
         ).fetchone()[0]
+
+    # ------------------------------------------------------------------ detections (smart crops)
+    _DETECT_PENDING = (
+        # camera stills, and the posters of events that have no still
+        "SELECT * FROM ("
+        " SELECT f.id, f.name, f.ts, e.id AS event_id, e.types, 'still' AS src, NULL AS path"
+        " FROM files f JOIN events e ON e.id = f.event_id"
+        " WHERE f.kind='still' AND f.state='active' AND e.state='active'"
+        " AND NOT EXISTS (SELECT 1 FROM detections d WHERE d.file_id=f.id AND d.model=:model)"
+        " UNION ALL"
+        " SELECT f.id, f.name, e.ts, e.id AS event_id, e.types, 'poster' AS src, c.path"
+        " FROM events e JOIN files f ON f.id = e.clip_id"
+        " JOIN cache c ON c.file_id = f.id AND c.variant = :poster"
+        " WHERE e.state='active' AND e.still_count=0 AND f.state='active'"
+        " AND NOT EXISTS (SELECT 1 FROM detections d WHERE d.file_id=f.id AND d.model=:model)"
+        ") WHERE ts < :before"
+    )
+
+    def pending_detect(
+        self, model: str, poster_variant: str, limit: int, before_ts: int | None = None
+    ) -> list[dict]:
+        """Images without a detection by `model`, newest first, older than the `before_ts` cursor."""
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                self._DETECT_PENDING + " ORDER BY ts DESC LIMIT :limit",
+                {
+                    "model": model,
+                    "poster": poster_variant,
+                    "limit": limit,
+                    "before": before_ts if before_ts is not None else 1 << 62,
+                },
+            )
+        ]
+
+    def count_pending_detect(self, model: str, poster_variant: str) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM (" + self._DETECT_PENDING + ")",
+            {"model": model, "poster": poster_variant, "before": 1 << 62},
+        ).fetchone()[0]
+
+    def detect_put(self, rows: list[tuple]) -> None:
+        """rows: (file_id, model, at, ms, boxes_json, crop_text, error)."""
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO detections(file_id, model, at, ms, boxes, crop, error)"
+                " VALUES(?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+
+    def detect_crop(self, file_id: int) -> tuple[float, float, float, float] | None:
+        row = self.conn.execute(
+            "SELECT crop FROM detections WHERE file_id=?", (file_id,)
+        ).fetchone()
+        if not row or not row[0]:
+            return None
+        try:
+            x0, y0, x1, y1 = (float(v) for v in row[0].split(","))
+        except ValueError:
+            return None
+        return (x0, y0, x1, y1)
+
+    def detect_stats(self) -> dict:
+        r = self.conn.execute(
+            "SELECT COUNT(*), SUM(crop IS NOT NULL), SUM(error IS NOT NULL),"
+            " AVG(CASE WHEN error IS NULL THEN ms END) FROM detections"
+        ).fetchone()
+        return {
+            "detected": r[0] or 0,
+            "cropped": r[1] or 0,
+            "detect_errors": r[2] or 0,
+            "detect_ms_avg": round(r[3]) if r[3] is not None else None,
+        }
+
+    def detect_prune(self) -> int:
+        """Drop detections of files that are no longer active (deleted, trashed or gone)."""
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM detections WHERE file_id NOT IN"
+                " (SELECT id FROM files WHERE state='active')"
+            )
+        return cur.rowcount
 
     def pending_remux(self, since_ts: int, limit: int, before_ts: int | None = None) -> list[dict]:
         """Recent clips that need a streamable copy (hev1 tag or moov at the end) and lack one,

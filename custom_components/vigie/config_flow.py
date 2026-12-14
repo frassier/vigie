@@ -44,6 +44,7 @@ from .const import (
     OPT_LINK_TTL_MIN,
     OPT_RECONCILE_MIN,
     OPT_RETENTION_DAYS,
+    OPT_SMART_CROP,
     OPT_WATCH_MODE,
     format_mapping,
     parse_mapping,
@@ -287,6 +288,7 @@ class VigieOptionsFlow(OptionsFlowWithReload):
                 vol.Required(
                     OPT_BACKGROUND_JOBS, default=opts[OPT_BACKGROUND_JOBS]
                 ): BooleanSelector(),
+                vol.Required(OPT_SMART_CROP, default=opts[OPT_SMART_CROP]): BooleanSelector(),
                 vol.Required(OPT_RECONCILE_MIN, default=opts[OPT_RECONCILE_MIN]): NumberSelector(
                     NumberSelectorConfig(
                         min=1,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "vigie"
-VERSION: Final = "0.1.2"
+VERSION: Final = "0.2.0"
 
 # config entry data
 CONF_MEDIA_DIR: Final = "media_dir"
@@ -22,6 +22,7 @@ OPT_BACKGROUND_JOBS: Final = "background_jobs"
 OPT_RECONCILE_MIN: Final = "reconcile_min"
 OPT_DEFAULT_CLIP_S: Final = "default_clip_s"
 OPT_WATCH_MODE: Final = "watch_mode"  # inotify | polling
+OPT_SMART_CROP: Final = "smart_crop"  # crop small thumbnails around the detected subject
 
 DEFAULT_MEDIA_DIR: Final = "/media/reolink/sorted"
 DEFAULT_TRASH_DIR: Final = "/media/reolink/trash"
@@ -46,6 +47,7 @@ DEFAULT_OPTIONS: Final = {
     OPT_RECONCILE_MIN: 10,
     OPT_DEFAULT_CLIP_S: 60,
     OPT_WATCH_MODE: "inotify",
+    OPT_SMART_CROP: True,
 }
 
 LOCATION_ICONS: Final = {

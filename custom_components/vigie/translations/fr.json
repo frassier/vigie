@@ -58,7 +58,8 @@
           "background_jobs": "Préparer les miniatures et copies lisibles en arrière-plan",
           "reconcile_min": "Vérification complète du dossier toutes les",
           "default_clip_s": "Durée supposée d'une vidéo inconnue",
-          "watch_mode": "Détection des nouveaux fichiers"
+          "watch_mode": "Détection des nouveaux fichiers",
+          "smart_crop": "Recadrer les miniatures sur la personne, le véhicule ou l'animal détecté"
         }
       }
     },

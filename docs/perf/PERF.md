@@ -106,6 +106,11 @@ The whole Playwright suite ran one test at a time on chrome-phone, chrome-deskto
 1. **The background backfill was quadratic.** Each round re-scanned past every event that already had a poster, and recounted the whole index each time, so the dev HA sat at **~58% CPU** for half an hour after install. It now uses a cursor, recounts at most once a minute plus when going idle, and skips failed items. Once its work is done, HA idles at **0.1–0.2% CPU**.
 2. **P2 fell to 42 fps / 25% long frames at 4×** once the cache was warm (every thumbnail now arrives immediately), and P1 to 151 ms. The cause: each row's accessible label (added in 2.8) built new `Intl.DateTimeFormat` objects on every render. Formatters, "today" (per minute) and day labels are now cached: **P2 58 fps / 2.4%, P1 p75 113 ms**, with a warm cache, which is the realistic case.
 
+## Smart crops (4.6, 0.2.0), 2026-12-14
+- **Detector** (YOLOX-Tiny via the numpy runtime, one thread, separate process with nice 10): 217 ms per image on average in the dev HA (desktop CPU), including JPEG decode. About 0.6–0.8 s expected on an N150 (user checklist §8).
+- **During detection** (worker busy on a 58,861-image backlog): P1 p75 76 ms, P2 60 fps / 0.3% long frames, P7 8 requests. HA's own process stays around 10% CPU; the worker uses one core.
+- **P7 found a data-dependent overshoot** (17 thumbnails when the rows just below the screen had several stills each). Fixed: no overscan before the first scroll, so only the rows on screen load (17 → 10 on the same data). Full run afterwards: 83 passed, P1 63 ms, P2 60 fps / 0%, P7 12.
+
 ## How the numbers were reached (Spike 2 log)
 1. First run, unpaced batches of 1,000: name pass 3.1 s, probe 7 s, but the **loop stalled up to 393 ms / 520 ms**. The cause was GIL starvation (convoy effect): Python-heavy work in the DB and executor threads keeps the loop thread waiting for the GIL after each syscall. GC was measured and ruled out (102 collections, 16 ms total). No loop callback was itself slow.
 2. **Fix: pacing.** Batches are sized for about 5–8 ms of work, and each is followed by an equal idle period (`DUTY_IDLE = 1.0`). Throughput drops about 3–7× and stays far within targets; stalls drop to the batch length.

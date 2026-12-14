@@ -25,3 +25,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# screenshots that contain third-party images (HA demo photos): local only
+docs/screens/4.6-smartcrop/

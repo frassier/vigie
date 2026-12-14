@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+- **New: smart crops.** Like Netatmo, feed thumbnails zoom in on the person, vehicle or animal the event is about.
+  - A bundled detection model (YOLOX-Tiny, Apache-2.0) finds them in each still, or in the clip's frame when there's no still.
+  - It runs in a separate low-priority process, on one core, and downloads nothing. Existing recordings are processed in the background, newest first.
+  - Nothing relevant found: the full frame stays. The video poster and the full-size view are never cropped.
+  - Option: "Crop thumbnails around the detected person, vehicle or animal" (on).
+  - New attributes on `sensor.vigie_index`: `smart_crop`, `crops_pending`, `crops_done`, `detect_ms_avg`.
+- Changed: the "Mouvement" badge is an abstract motion icon. The old one showed a figure that looked like "Personne".
+- Fixed: a new still joining an existing event now wakes the background jobs right away.
+- Faster on mobile data: before you first scroll, only the thumbnails on screen load (17 → 10 on the test data).
+
 ## 0.1.2
 - Fixed: the selected row's highlight now covers the whole ⋮ circle (rows have room at the top).
 - Fixed: a camera image without type tags in its name no longer adds "Mouvement" to an event that already has types.

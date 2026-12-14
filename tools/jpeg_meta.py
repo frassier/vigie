@@ -13,9 +13,19 @@ import re
 import struct
 import sys
 
-NAMES = {0xE0: "APP0 (JFIF)", 0xE1: "APP1 (EXIF/XMP)", 0xE2: "APP2", 0xED: "APP13 (IPTC)",
-         0xEE: "APP14", 0xFE: "COM (comment)", 0xC0: "SOF0 (size)", 0xC2: "SOF2 (size)",
-         0xDB: "DQT", 0xC4: "DHT", 0xDD: "DRI"}
+NAMES = {
+    0xE0: "APP0 (JFIF)",
+    0xE1: "APP1 (EXIF/XMP)",
+    0xE2: "APP2",
+    0xED: "APP13 (IPTC)",
+    0xEE: "APP14",
+    0xFE: "COM (comment)",
+    0xC0: "SOF0 (size)",
+    0xC2: "SOF2 (size)",
+    0xDB: "DQT",
+    0xC4: "DHT",
+    0xDD: "DRI",
+}
 
 
 def strings(blob: bytes, limit: int = 80) -> list[str]:

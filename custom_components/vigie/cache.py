@@ -29,6 +29,9 @@ REMUX_WAIT = 15.0
 REMUX_RECENT_DAYS = 30
 TOUCH_FLUSH = 60.0
 JPEG_QUALITY = 72
+CROP_MAX_W = (
+    320  # smart crops apply to feed/detail thumbnails, not to video posters or the lightbox
+)
 
 
 def snap_width(width: str | int | None) -> int | None:
@@ -42,14 +45,23 @@ def snap_width(width: str | int | None) -> int | None:
     return WIDTHS[-1]
 
 
-def _resize_jpeg(src: str, dst: str, width: int) -> int:
-    """Pillow downscale (blocking). Returns bytes written."""
+def _resize_jpeg(
+    src: str, dst: str, width: int, crop: tuple[float, float, float, float] | None = None
+) -> int:
+    """Pillow downscale (blocking), optionally to a width x width square cut at `crop` (0..1 of the
+    upright image: a smart crop). Returns bytes written."""
     from PIL import Image, ImageOps
 
     with Image.open(src) as im:
-        im.draft("RGB", (width, width * 4))  # fast JPEG decode at reduced scale
+        # fast JPEG decode at reduced scale; a crop keeps enough pixels for its part of the image
+        need = width if crop is None else int(width / max(0.05, crop[2] - crop[0]))
+        im.draft("RGB", (need, need * 4))
         im = ImageOps.exif_transpose(im).convert("RGB")
-        if im.width > width:
+        if crop is not None:
+            w, h = im.size
+            box = (round(crop[0] * w), round(crop[1] * h), round(crop[2] * w), round(crop[3] * h))
+            im = im.crop(box).resize((width, width), Image.Resampling.LANCZOS)
+        elif im.width > width:
             im.thumbnail((width, width * 4), Image.Resampling.LANCZOS)
         tmp = dst + ".tmp"
         im.save(tmp, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)
@@ -101,6 +113,7 @@ class MediaCache:
         self._failed: set[tuple[int, str]] = set()  # don't retry broken files every request
         self._cursor: dict[str, int | None] = {"poster": None, "remux": None}
         self._counted_at = 0.0
+        self.smart: Any = None  # SmartCrop when the option is on (set by async_setup_entry)
 
     # ------------------------------------------------------------------ lifecycle
     async def async_start(self) -> bool:
@@ -173,17 +186,25 @@ class MediaCache:
         self._mark_used(fid, variant)
         return row["path"]
 
+    async def _crop(self, fid: int, w: int) -> tuple[float, float, float, float] | None:
+        """Smart crop for small thumbnails only: the video poster and the lightbox stay whole."""
+        if self.smart is None or w > CROP_MAX_W:
+            return None
+        return await self.store.call("detect_crop", fid)
+
     async def async_still_thumb(self, f: dict, path: str, width: Any) -> str | None:
         w = snap_width(width)
         if not self.enabled or w is None:
             return None
-        variant = f"t{w}"
+        crop = await self._crop(f["id"], w)
+        suffix = "c" if crop else ""
+        variant = f"t{w}{suffix}"
         if hit := await self._existing(f["id"], variant):
             return hit
-        out = os.path.join(self.dirs["thumbs"], f"{f['id']}-{w}.jpg")
+        out = os.path.join(self.dirs["thumbs"], f"{f['id']}-{w}{suffix}.jpg")
 
         async def make() -> str:
-            size = await self.hass.async_add_executor_job(_resize_jpeg, path, out, w)
+            size = await self.hass.async_add_executor_job(_resize_jpeg, path, out, w, crop)
             await self._record(f["id"], variant, out, size)
             return out
 
@@ -196,13 +217,15 @@ class MediaCache:
         base = await self._poster_base(f, path)
         if base is None or w >= POSTER_BASE:
             return base
-        variant = f"p{w}"
+        crop = await self._crop(f["id"], w)
+        suffix = "c" if crop else ""
+        variant = f"p{w}{suffix}"
         if hit := await self._existing(f["id"], variant):
             return hit
-        out = os.path.join(self.dirs["posters"], f"{f['id']}-{w}.jpg")
+        out = os.path.join(self.dirs["posters"], f"{f['id']}-{w}{suffix}.jpg")
 
         async def make() -> str:
-            size = await self.hass.async_add_executor_job(_resize_jpeg, base, out, w)
+            size = await self.hass.async_add_executor_job(_resize_jpeg, base, out, w, crop)
             await self._record(f["id"], variant, out, size)
             return out
 
@@ -392,20 +415,32 @@ class MediaCache:
                 return todo
         return []
 
+    async def _refresh_counts(self, now: float, since: int) -> None:
+        self._counted_at = now
+        self.stats["posters_pending"] = await self.store.call(
+            "count_pending_posters", f"p{POSTER_BASE}"
+        )
+        self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
+        if self.smart is not None:
+            await self.smart.async_refresh_stats(f"p{POSTER_BASE}")
+            self.stats.update(self.smart.stats)
+
     async def _backfill_round(self, now: float) -> bool:
         since = int(now - REMUX_RECENT_DAYS * 86400)
         if now - self._counted_at > 60:  # full counts are O(n): at most once a minute
-            self._counted_at = now
-            self.stats["posters_pending"] = await self.store.call(
-                "count_pending_posters", f"p{POSTER_BASE}"
-            )
-            self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
+            await self._refresh_counts(now, since)
         jobs: list[Callable[[], Awaitable[Any]]] = []
         for f in await self._next_batch("poster", since):
             path = os.path.join(self.media_dir, f["name"])
             jobs.append(
                 lambda f=f, path=path: self._bg(f, "p960", lambda: self._render_poster(f, path))
             )
+        if not jobs and self.smart is not None:
+            # smart crops after posters (a poster is what gets detected for clips without stills),
+            # before remux; the worker is a separate low-priority process
+            await self._idle.wait()
+            if await self.smart.async_round(f"p{POSTER_BASE}"):
+                return True
         if not jobs:
             for f in await self._next_batch("remux", since):
                 full = await self.store.call("file_by_id", f["id"])
@@ -416,11 +451,7 @@ class MediaCache:
                     )
                 )
         if not jobs:  # going idle: refresh the counts so the sensor doesn't show a stale backlog
-            self._counted_at = now
-            self.stats["posters_pending"] = await self.store.call(
-                "count_pending_posters", f"p{POSTER_BASE}"
-            )
-            self.stats["remux_pending"] = await self.store.call("count_pending_remux", since)
+            await self._refresh_counts(now, since)
         for job in jobs:
             await self._idle.wait()  # requests first
             await job()

@@ -57,3 +57,11 @@ Paste the output of the `ffprobe` command from **INSTALL.md step 1d**, if you di
 Open the dashboard in a browser on a computer. Is the window split in two, list on the left and player on the right? Do ↓, Enter, Space and Esc work?
 
 **Send:** OK, or what didn't work.
+
+### 8. Smart crops (version 0.2.0 and later)
+After updating, Vigie looks for people, vehicles and animals in your images in the background, newest first. Your existing recordings can take a few hours: it uses one core at low priority.
+1. Open **Settings → Devices & services → Vigie → Index**. Note `detect_ms_avg` (time per image) and `crops_pending` (images left).
+2. In the feed, look at recent events with a person, a car or an animal, by day and at night. Does the thumbnail zoom in on the right thing? Is any crop wrong or too blurry?
+3. Tap a thumbnail: the full-size image should be the whole, uncropped picture.
+
+**Send:** `detect_ms_avg`, and a few words on the crops: good, wrong (which camera, day or night), or too blurry.

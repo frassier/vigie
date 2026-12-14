@@ -71,6 +71,15 @@ class IndexSensor(VigieEntity, SensorEntity):
             "cache_bytes": rt.cache.stats["cache_bytes"] if rt.cache else None,
             "posters_pending": rt.cache.stats["posters_pending"] if rt.cache else None,
             "remux_pending": rt.cache.stats["remux_pending"] if rt.cache else None,
+            # smart crops (None when the option is off)
+            "smart_crop": bool(rt.cache and rt.cache.smart),
+            "crops_pending": rt.cache.stats.get("crops_pending")
+            if rt.cache and rt.cache.smart
+            else None,
+            "crops_done": rt.cache.stats.get("cropped") if rt.cache and rt.cache.smart else None,
+            "detect_ms_avg": rt.cache.stats.get("detect_ms_avg")
+            if rt.cache and rt.cache.smart
+            else None,
             "last_full_scan": _iso(p.last_full_scan),
             "last_reconcile": _iso(p.last_reconcile),
             "last_error": p.last_error,

@@ -22,14 +22,14 @@ let qe = class {
     return this.cssText;
   }
 };
-const dt = (r) => new qe(typeof r == "string" ? r : r + "", void 0, fe), ee = (r, ...e) => {
+const ct = (r) => new qe(typeof r == "string" ? r : r + "", void 0, fe), ee = (r, ...e) => {
   const t = r.length === 1 ? r[0] : e.reduce((s, i, o) => s + ((a) => {
     if (a._$cssResult$ === !0) return a.cssText;
     if (typeof a == "number") return a;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + a + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(i) + r[o + 1], r[0]);
   return new qe(t, r, fe);
-}, ct = (r, e) => {
+}, pt = (r, e) => {
   if (ve) r.adoptedStyleSheets = e.map((t) => t instanceof CSSStyleSheet ? t : t.styleSheet);
   else for (const t of e) {
     const s = document.createElement("style"), i = ie.litNonce;
@@ -38,17 +38,17 @@ const dt = (r) => new qe(typeof r == "string" ? r : r + "", void 0, fe), ee = (r
 }, Me = ve ? (r) => r : (r) => r instanceof CSSStyleSheet ? ((e) => {
   let t = "";
   for (const s of e.cssRules) t += s.cssText;
-  return dt(t);
+  return ct(t);
 })(r) : r;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: pt, defineProperty: ut, getOwnPropertyDescriptor: gt, getOwnPropertyNames: vt, getOwnPropertySymbols: ft, getPrototypeOf: mt } = Object, ne = globalThis, Le = ne.trustedTypes, bt = Le ? Le.emptyScript : "", yt = ne.reactiveElementPolyfillSupport, Y = (r, e) => r, oe = { toAttribute(r, e) {
+const { is: ut, defineProperty: gt, getOwnPropertyDescriptor: vt, getOwnPropertyNames: ft, getOwnPropertySymbols: mt, getPrototypeOf: bt } = Object, ne = globalThis, Le = ne.trustedTypes, yt = Le ? Le.emptyScript : "", $t = ne.reactiveElementPolyfillSupport, Y = (r, e) => r, oe = { toAttribute(r, e) {
   switch (e) {
     case Boolean:
-      r = r ? bt : null;
+      r = r ? yt : null;
       break;
     case Object:
     case Array:
@@ -73,7 +73,7 @@ const { is: pt, defineProperty: ut, getOwnPropertyDescriptor: gt, getOwnProperty
       }
   }
   return t;
-} }, me = (r, e) => !pt(r, e), Te = { attribute: !0, type: String, converter: oe, reflect: !1, useDefault: !1, hasChanged: me };
+} }, me = (r, e) => !ut(r, e), Te = { attribute: !0, type: String, converter: oe, reflect: !1, useDefault: !1, hasChanged: me };
 Symbol.metadata ??= Symbol("metadata"), ne.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 let z = class extends HTMLElement {
   static addInitializer(e) {
@@ -85,11 +85,11 @@ let z = class extends HTMLElement {
   static createProperty(e, t = Te) {
     if (t.state && (t.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((t = Object.create(t)).wrapped = !0), this.elementProperties.set(e, t), !t.noAccessor) {
       const s = Symbol(), i = this.getPropertyDescriptor(e, s, t);
-      i !== void 0 && ut(this.prototype, e, i);
+      i !== void 0 && gt(this.prototype, e, i);
     }
   }
   static getPropertyDescriptor(e, t, s) {
-    const { get: i, set: o } = gt(this.prototype, e) ?? { get() {
+    const { get: i, set: o } = vt(this.prototype, e) ?? { get() {
       return this[t];
     }, set(a) {
       this[t] = a;
@@ -104,13 +104,13 @@ let z = class extends HTMLElement {
   }
   static _$Ei() {
     if (this.hasOwnProperty(Y("elementProperties"))) return;
-    const e = mt(this);
+    const e = bt(this);
     e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(Y("finalized"))) return;
     if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(Y("properties"))) {
-      const t = this.properties, s = [...vt(t), ...ft(t)];
+      const t = this.properties, s = [...ft(t), ...mt(t)];
       for (const i of s) this.createProperty(i, t[i]);
     }
     const e = this[Symbol.metadata];
@@ -156,7 +156,7 @@ let z = class extends HTMLElement {
   }
   createRenderRoot() {
     const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return ct(e, this.constructor.elementStyles), e;
+    return pt(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
     this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(!0), this._$EO?.forEach((e) => e.hostConnected?.());
@@ -256,20 +256,20 @@ let z = class extends HTMLElement {
   firstUpdated(e) {
   }
 };
-z.elementStyles = [], z.shadowRootOptions = { mode: "open" }, z[Y("elementProperties")] = /* @__PURE__ */ new Map(), z[Y("finalized")] = /* @__PURE__ */ new Map(), yt?.({ ReactiveElement: z }), (ne.reactiveElementVersions ??= []).push("2.1.2");
+z.elementStyles = [], z.shadowRootOptions = { mode: "open" }, z[Y("elementProperties")] = /* @__PURE__ */ new Map(), z[Y("finalized")] = /* @__PURE__ */ new Map(), $t?.({ ReactiveElement: z }), (ne.reactiveElementVersions ??= []).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const be = globalThis, Se = (r) => r, ae = be.trustedTypes, Ee = ae ? ae.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, Ke = "$lit$", T = `lit$${Math.random().toFixed(9).slice(2)}$`, We = "?" + T, $t = `<${We}>`, R = document, J = () => R.createComment(""), X = (r) => r === null || typeof r != "object" && typeof r != "function", ye = Array.isArray, xt = (r) => ye(r) || typeof r?.[Symbol.iterator] == "function", de = `[ 	
+const be = globalThis, Se = (r) => r, ae = be.trustedTypes, Ee = ae ? ae.createPolicy("lit-html", { createHTML: (r) => r }) : void 0, Ke = "$lit$", T = `lit$${Math.random().toFixed(9).slice(2)}$`, We = "?" + T, xt = `<${We}>`, R = document, J = () => R.createComment(""), X = (r) => r === null || typeof r != "object" && typeof r != "function", ye = Array.isArray, wt = (r) => ye(r) || typeof r?.[Symbol.iterator] == "function", de = `[ 	
 \f\r]`, B = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Ve = /-->/g, De = />/g, V = RegExp(`>|${de}(?:([^\\s"'>=/]+)(${de}*=${de}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), Pe = /'/g, Oe = /"/g, Ye = /^(?:script|style|textarea|title)$/i, Ge = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), n = Ge(1), wt = Ge(2), U = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), Re = /* @__PURE__ */ new WeakMap(), P = R.createTreeWalker(R, 129);
+\f\r"'\`<>=]|("|')|))|$)`, "g"), Pe = /'/g, Oe = /"/g, Ye = /^(?:script|style|textarea|title)$/i, Ge = (r) => (e, ...t) => ({ _$litType$: r, strings: e, values: t }), n = Ge(1), _t = Ge(2), U = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), Re = /* @__PURE__ */ new WeakMap(), P = R.createTreeWalker(R, 129);
 function Je(r, e) {
   if (!ye(r) || !r.hasOwnProperty("raw")) throw Error("invalid template strings array");
   return Ee !== void 0 ? Ee.createHTML(e) : e;
 }
-const _t = (r, e) => {
+const kt = (r, e) => {
   const t = r.length - 1, s = [];
   let i, o = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", a = B;
   for (let h = 0; h < t; h++) {
@@ -277,7 +277,7 @@ const _t = (r, e) => {
     let u, p, d = -1, g = 0;
     for (; g < l.length && (a.lastIndex = g, p = a.exec(l), p !== null); ) g = a.lastIndex, a === B ? p[1] === "!--" ? a = Ve : p[1] !== void 0 ? a = De : p[2] !== void 0 ? (Ye.test(p[2]) && (i = RegExp("</" + p[2], "g")), a = V) : p[3] !== void 0 && (a = V) : a === V ? p[0] === ">" ? (a = i ?? B, d = -1) : p[1] === void 0 ? d = -2 : (d = a.lastIndex - p[2].length, u = p[1], a = p[3] === void 0 ? V : p[3] === '"' ? Oe : Pe) : a === Oe || a === Pe ? a = V : a === Ve || a === De ? a = B : (a = V, i = void 0);
     const m = a === V && r[h + 1].startsWith("/>") ? " " : "";
-    o += a === B ? l + $t : d >= 0 ? (s.push(u), l.slice(0, d) + Ke + l.slice(d) + T + m) : l + T + (d === -2 ? h : m);
+    o += a === B ? l + xt : d >= 0 ? (s.push(u), l.slice(0, d) + Ke + l.slice(d) + T + m) : l + T + (d === -2 ? h : m);
   }
   return [Je(r, o + (r[t] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), s];
 };
@@ -286,7 +286,7 @@ class Q {
     let i;
     this.parts = [];
     let o = 0, a = 0;
-    const h = e.length - 1, l = this.parts, [u, p] = _t(e, t);
+    const h = e.length - 1, l = this.parts, [u, p] = kt(e, t);
     if (this.el = Q.createElement(u, s), P.currentNode = this.el.content, t === 2 || t === 3) {
       const d = this.el.content.firstChild;
       d.replaceWith(...d.childNodes);
@@ -295,7 +295,7 @@ class Q {
       if (i.nodeType === 1) {
         if (i.hasAttributes()) for (const d of i.getAttributeNames()) if (d.endsWith(Ke)) {
           const g = p[a++], m = i.getAttribute(d).split(T), x = /([.?@])?(.*)/.exec(g);
-          l.push({ type: 1, index: o, name: x[2], strings: m, ctor: x[1] === "." ? At : x[1] === "?" ? Ct : x[1] === "@" ? Ht : le }), i.removeAttribute(d);
+          l.push({ type: 1, index: o, name: x[2], strings: m, ctor: x[1] === "." ? Ct : x[1] === "?" ? Ht : x[1] === "@" ? Mt : le }), i.removeAttribute(d);
         } else d.startsWith(T) && (l.push({ type: 6, index: o }), i.removeAttribute(d));
         if (Ye.test(i.tagName)) {
           const d = i.textContent.split(T), g = d.length - 1;
@@ -324,7 +324,7 @@ function I(r, e, t = r, s) {
   const o = X(e) ? void 0 : e._$litDirective$;
   return i?.constructor !== o && (i?._$AO?.(!1), o === void 0 ? i = void 0 : (i = new o(r), i._$AT(r, t, s)), s !== void 0 ? (t._$Co ??= [])[s] = i : t._$Cl = i), i !== void 0 && (e = I(r, i._$AS(r, e.values), i, s)), e;
 }
-class kt {
+class At {
   constructor(e, t) {
     this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
   }
@@ -341,7 +341,7 @@ class kt {
     for (; l !== void 0; ) {
       if (a === l.index) {
         let u;
-        l.type === 2 ? u = new j(o, o.nextSibling, this, e) : l.type === 1 ? u = new l.ctor(o, l.name, l.strings, this, e) : l.type === 6 && (u = new Mt(o, this, e)), this._$AV.push(u), l = s[++h];
+        l.type === 2 ? u = new j(o, o.nextSibling, this, e) : l.type === 1 ? u = new l.ctor(o, l.name, l.strings, this, e) : l.type === 6 && (u = new Lt(o, this, e)), this._$AV.push(u), l = s[++h];
       }
       a !== l?.index && (o = P.nextNode(), a++);
     }
@@ -371,7 +371,7 @@ class j {
     return this._$AB;
   }
   _$AI(e, t = this) {
-    e = I(this, e, t), X(e) ? e === c || e == null || e === "" ? (this._$AH !== c && this._$AR(), this._$AH = c) : e !== this._$AH && e !== U && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : xt(e) ? this.k(e) : this._(e);
+    e = I(this, e, t), X(e) ? e === c || e == null || e === "" ? (this._$AH !== c && this._$AR(), this._$AH = c) : e !== this._$AH && e !== U && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : wt(e) ? this.k(e) : this._(e);
   }
   O(e) {
     return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -386,7 +386,7 @@ class j {
     const { values: t, _$litType$: s } = e, i = typeof s == "number" ? this._$AC(e) : (s.el === void 0 && (s.el = Q.createElement(Je(s.h, s.h[0]), this.options)), s);
     if (this._$AH?._$AD === i) this._$AH.p(t);
     else {
-      const o = new kt(i, this), a = o.u(this.options);
+      const o = new At(i, this), a = o.u(this.options);
       o.p(t), this.T(a), this._$AH = o;
     }
   }
@@ -436,7 +436,7 @@ class le {
     e === c ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
   }
 }
-let At = class extends le {
+let Ct = class extends le {
   constructor() {
     super(...arguments), this.type = 3;
   }
@@ -444,7 +444,7 @@ let At = class extends le {
     this.element[this.name] = e === c ? void 0 : e;
   }
 };
-class Ct extends le {
+class Ht extends le {
   constructor() {
     super(...arguments), this.type = 4;
   }
@@ -452,7 +452,7 @@ class Ct extends le {
     this.element.toggleAttribute(this.name, !!e && e !== c);
   }
 }
-class Ht extends le {
+class Mt extends le {
   constructor(e, t, s, i, o) {
     super(e, t, s, i, o), this.type = 5;
   }
@@ -465,7 +465,7 @@ class Ht extends le {
     typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
   }
 }
-class Mt {
+class Lt {
   constructor(e, t, s) {
     this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = s;
   }
@@ -476,9 +476,9 @@ class Mt {
     I(this, e);
   }
 }
-const Lt = { I: j }, Tt = be.litHtmlPolyfillSupport;
-Tt?.(Q, j), (be.litHtmlVersions ??= []).push("3.3.3");
-const St = (r, e, t) => {
+const Tt = { I: j }, St = be.litHtmlPolyfillSupport;
+St?.(Q, j), (be.litHtmlVersions ??= []).push("3.3.3");
+const Et = (r, e, t) => {
   const s = t?.renderBefore ?? e;
   let i = s._$litPart$;
   if (i === void 0) {
@@ -503,7 +503,7 @@ let S = class extends z {
   }
   update(e) {
     const t = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = St(t, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Et(t, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -516,15 +516,15 @@ let S = class extends z {
   }
 };
 S._$litElement$ = !0, S.finalized = !0, $e.litElementHydrateSupport?.({ LitElement: S });
-const Et = $e.litElementPolyfillSupport;
-Et?.({ LitElement: S });
+const Vt = $e.litElementPolyfillSupport;
+Vt?.({ LitElement: S });
 ($e.litElementVersions ??= []).push("4.2.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Vt = { attribute: !0, type: String, converter: oe, reflect: !1, hasChanged: me }, Dt = (r = Vt, e, t) => {
+const Dt = { attribute: !0, type: String, converter: oe, reflect: !1, hasChanged: me }, Pt = (r = Dt, e, t) => {
   const { kind: s, metadata: i } = t;
   let o = globalThis.litPropertyMetadata.get(i);
   if (o === void 0 && globalThis.litPropertyMetadata.set(i, o = /* @__PURE__ */ new Map()), s === "setter" && ((r = Object.create(r)).wrapped = !0), o.set(t.name, r), s === "accessor") {
@@ -546,7 +546,7 @@ const Vt = { attribute: !0, type: String, converter: oe, reflect: !1, hasChanged
   throw Error("Unsupported decorator location: " + s);
 };
 function w(r) {
-  return (e, t) => typeof t == "object" ? Dt(r, e, t) : ((s, i, o) => {
+  return (e, t) => typeof t == "object" ? Pt(r, e, t) : ((s, i, o) => {
     const a = i.hasOwnProperty(o);
     return i.constructor.createProperty(o, s), a ? Object.getOwnPropertyDescriptor(i, o) : void 0;
   })(r, e, t);
@@ -564,7 +564,7 @@ function v(r) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Pt = (r, e, t) => (t.configurable = !0, t.enumerable = !0, Reflect.decorate && typeof e != "object" && Object.defineProperty(r, e, t), t);
+const Ot = (r, e, t) => (t.configurable = !0, t.enumerable = !0, Reflect.decorate && typeof e != "object" && Object.defineProperty(r, e, t), t);
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -573,7 +573,7 @@ const Pt = (r, e, t) => (t.configurable = !0, t.enumerable = !0, Reflect.decorat
 function Xe(r, e) {
   return (t, s, i) => {
     const o = (a) => a.renderRoot?.querySelector(r) ?? null;
-    return Pt(t, s, { get() {
+    return Ot(t, s, { get() {
       return o(this);
     } });
   };
@@ -583,8 +583,8 @@ function Xe(r, e) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Ot = { CHILD: 2 }, Rt = (r) => (...e) => ({ _$litDirective$: r, values: e });
-let Ut = class {
+const Rt = { CHILD: 2 }, Ut = (r) => (...e) => ({ _$litDirective$: r, values: e });
+let zt = class {
   constructor(e) {
   }
   get _$AU() {
@@ -605,11 +605,11 @@ let Ut = class {
  * Copyright 2020 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { I: zt } = Lt, Ue = (r) => r, ze = () => document.createComment(""), Z = (r, e, t) => {
+const { I: Nt } = Tt, Ue = (r) => r, ze = () => document.createComment(""), Z = (r, e, t) => {
   const s = r._$AA.parentNode, i = e === void 0 ? r._$AB : e._$AA;
   if (t === void 0) {
     const o = s.insertBefore(ze(), i), a = s.insertBefore(ze(), i);
-    t = new zt(o, a, r, r.options);
+    t = new Nt(o, a, r, r.options);
   } else {
     const o = t._$AB.nextSibling, a = t._$AM, h = a !== r;
     if (h) {
@@ -625,7 +625,7 @@ const { I: zt } = Lt, Ue = (r) => r, ze = () => document.createComment(""), Z = 
     }
   }
   return t;
-}, D = (r, e, t = r) => (r._$AI(e, t), r), Nt = {}, Ft = (r, e = Nt) => r._$AH = e, It = (r) => r._$AH, ce = (r) => {
+}, D = (r, e, t = r) => (r._$AI(e, t), r), Ft = {}, It = (r, e = Ft) => r._$AH = e, jt = (r) => r._$AH, ce = (r) => {
   r._$AR(), r._$AA.remove();
 };
 /**
@@ -637,9 +637,9 @@ const Ne = (r, e, t) => {
   const s = /* @__PURE__ */ new Map();
   for (let i = e; i <= t; i++) s.set(r[i], i);
   return s;
-}, jt = Rt(class extends Ut {
+}, Bt = Ut(class extends zt {
   constructor(r) {
-    if (super(r), r.type !== Ot.CHILD) throw Error("repeat() can only be used in text expressions");
+    if (super(r), r.type !== Rt.CHILD) throw Error("repeat() can only be used in text expressions");
   }
   dt(r, e, t) {
     let s;
@@ -653,7 +653,7 @@ const Ne = (r, e, t) => {
     return this.dt(r, e, t).values;
   }
   update(r, [e, t, s]) {
-    const i = It(r), { values: o, keys: a } = this.dt(e, t, s);
+    const i = jt(r), { values: o, keys: a } = this.dt(e, t, s);
     if (!Array.isArray(i)) return this.ut = a, o;
     const h = this.ut ??= [], l = [];
     let u, p, d = 0, g = i.length - 1, m = 0, x = o.length - 1;
@@ -680,10 +680,10 @@ const Ne = (r, e, t) => {
       const L = i[d++];
       L !== null && ce(L);
     }
-    return this.ut = a, Ft(r, l), U;
+    return this.ut = a, It(r, l), U;
   }
 });
-class Bt {
+class Zt {
   constructor(e, t) {
     this.hass = e, this.diag = t;
   }
@@ -747,7 +747,7 @@ function pe(r) {
   };
 }
 const ue = (r) => r.replace(/https?:\/\/\S+|\/api\/\S+|authSig=\S+|access_token\S*/g, "[url]").replace(/(?:\/[\w.-]+)+\/?(?=\s|$|['"),;])/g, (e) => e.split("/").length > 2 ? "[path]" : e).replace(/[^\s/'"]*?_\d{2}_\d{14}[^\s'",;)]*/g, "[file]");
-class Zt {
+class qt {
   constructor() {
     this.t0 = performance.now(), this.marks = {}, this.calls = [], this.errors = [], this.video = [], this.hevc = null, this.listeners = /* @__PURE__ */ new Set();
   }
@@ -799,14 +799,14 @@ function F(r, e = /* @__PURE__ */ new Date()) {
   const s = Qe(`today|${r}`, "en-US", { timeZone: r, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(e), i = (a) => s.find((h) => h.type === a)?.value ?? "", o = `${i("year")}-${i("month")}-${i("day")}`;
   return q = { tz: r, minute: t, value: o }, o;
 }
-function qt(r, e) {
+function Kt(r, e) {
   const t = /* @__PURE__ */ new Date(`${r}T12:00:00Z`);
   return t.setUTCDate(t.getUTCDate() + e), t.toISOString().slice(0, 10);
 }
 const te = /* @__PURE__ */ new Map();
 function N(r, e, t, s) {
   if (r === e) return s("today");
-  if (r === qt(e, -1)) return s("yesterday");
+  if (r === Kt(e, -1)) return s("yesterday");
   const i = r.slice(0, 4) !== e.slice(0, 4), o = `${t}|${i}|${r}`, a = te.get(o);
   if (a) return a;
   const h = { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" };
@@ -814,11 +814,11 @@ function N(r, e, t, s) {
   const l = Qe(`day|${t}|${i}`, t === "fr" ? "fr-FR" : "en-GB", h).format(/* @__PURE__ */ new Date(`${r}T12:00:00Z`)), u = l.charAt(0).toUpperCase() + l.slice(1);
   return te.size > 2e3 && te.clear(), te.set(o, u), u;
 }
-function Kt(r, e, t) {
+function Wt(r, e, t) {
   const s = new Intl.DateTimeFormat(t === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(r, e, 1, 12)));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-function Wt(r, e, t) {
+function Yt(r, e, t) {
   return new Intl.DateTimeFormat(t === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", timeZone: e }).format(new Date(r * 1e3));
 }
 function se(r, e) {
@@ -905,7 +905,7 @@ const xe = {
   file_missing: "Un fichier de cet événement est introuvable.",
   unauthorized: "Seul un administrateur peut faire cela.",
   unknown_error: "Une erreur est survenue."
-}, Yt = {
+}, Gt = {
   title: "Activity",
   "feed.label": "Events",
   "thumbs.label": "{n} images",
@@ -985,9 +985,9 @@ const xe = {
   file_missing: "A file of this event is missing.",
   unauthorized: "Only an administrator can do that.",
   unknown_error: "Something went wrong."
-}, Gt = { fr: xe, en: Yt };
+}, Jt = { fr: xe, en: Gt };
 function Ie(r) {
-  const e = Gt[r];
+  const e = Jt[r];
   return (t, s) => {
     let i = e[t] ?? xe[t] ?? t;
     if (s) for (const [o, a] of Object.entries(s)) i = i.replace(`{${o}}`, String(a));
@@ -1001,40 +1001,40 @@ function O(r) {
   const e = r;
   return e?.translation_key && xe[e.translation_key] ? e.translation_key : e?.code === "unauthorized" ? "unauthorized" : e?.code === "not_ready" ? "not_ready" : "unknown_error";
 }
-var Jt = "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z", Xt = "M7 11H9V13H7V11M21 5V19C21 20.11 20.11 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H6V1H8V3H16V1H18V3H19C20.11 3 21 3.9 21 5M5 7H19V5H5V7M19 19V9H5V19H19M15 13V11H17V13H15M11 13V11H13V13H11M7 15H9V17H7V15M15 17V15H17V17H15M11 17V15H13V17H11Z", et = "M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z", tt = "M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z", Qt = "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z", ei = "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z", ti = "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", ii = "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z", si = "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", ri = "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z", oi = "M14.12,10.47L12,12.59L9.87,10.47L8.46,11.88L10.59,14L8.47,16.12L9.88,17.53L12,15.41L14.12,17.53L15.53,16.12L13.41,14L15.53,11.88L14.12,10.47M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9Z", ai = "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z", ni = "M14,14H16L12,10L8,14H10V18H14V14M6,7H18V19C18,19.5 17.8,20 17.39,20.39C17,20.8 16.5,21 16,21H8C7.5,21 7,20.8 6.61,20.39C6.2,20 6,19.5 6,19V7M19,4V6H5V4H8.5L9.5,3H14.5L15.5,4H19Z", it = "M12 10C10.9 10 10 10.9 10 12S10.9 14 12 14 14 13.1 14 12 13.1 10 12 10M16 2H8C6.9 2 6 2.9 6 4V20C6 21.1 6.9 22 8 22H16C17.1 22 18 21.1 18 20V4C18 2.9 17.1 2 16 2M16 20H8V4H16V20Z", li = "M14 15C14 16.11 13.11 17 12 17S10 16.11 10 15 10.9 13 12 13 14 13.9 14 15M18 4V20C18 21.1 17.11 22 16 22H8C6.9 22 6 21.11 6 20V4C6 2.9 6.9 2 8 2H16C17.11 2 18 2.9 18 4M10.5 7C10.5 7.83 11.17 8.5 12 8.5S13.5 7.83 13.5 7 12.83 5.5 12 5.5 10.5 6.17 10.5 7M16 10H8V20H16V10Z", hi = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z", di = "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", ci = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z", pi = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z", ui = "M9 6V11H7V7H5V11H3V9H1V21H3V19H5V21H7V19H9V21H11V19H13V21H15V19H17V21H19V19H21V21H23V9H21V11H19V7H17V11H15V6H13V11H11V6H9M3 13H5V17H3V13M7 13H9V17H7V13M11 13H13V17H11V13M15 13H17V17H15V13M19 13H21V17H19V13Z", gi = "M19 16H22L12 7L2 16H5L12 9.69L19 16M7 8.81V7H4V11.5L7 8.81Z", st = "M7 13H3C2.45 13 2 12.55 2 12S2.45 11 3 11H7C7.55 11 8 11.45 8 12S7.55 13 7 13M6 8C6 7.45 5.55 7 5 7H4C3.45 7 3 7.45 3 8S3.45 9 4 9H5C5.55 9 6 8.55 6 8M22 12C22 14.76 19.76 17 17 17H4C3.45 17 3 16.55 3 16S3.45 15 4 15H13C12.58 14.42 12.25 13.74 12.1 13H10C9.45 13 9 12.55 9 12S9.45 11 10 11H12.1C12.25 10.26 12.58 9.58 13 9H8C7.45 9 7 8.55 7 8S7.45 7 8 7H17C19.76 7 22 9.24 22 12Z", vi = "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z", rt = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L10.11,5.22L16,8.61L17.96,7.5L12,4.15M6.04,7.5L12,10.85L13.96,9.75L8.08,6.35L6.04,7.5M5,15.91L11,19.29V12.58L5,9.21V15.91M19,15.91V9.21L13,12.58V19.29L19,15.91Z", ot = "M8.35,3C9.53,2.83 10.78,4.12 11.14,5.9C11.5,7.67 10.85,9.25 9.67,9.43C8.5,9.61 7.24,8.32 6.87,6.54C6.5,4.77 7.17,3.19 8.35,3M15.5,3C16.69,3.19 17.35,4.77 17,6.54C16.62,8.32 15.37,9.61 14.19,9.43C13,9.25 12.35,7.67 12.72,5.9C13.08,4.12 14.33,2.83 15.5,3M3,7.6C4.14,7.11 5.69,8 6.5,9.55C7.26,11.13 7,12.79 5.87,13.28C4.74,13.77 3.2,12.89 2.41,11.32C1.62,9.75 1.9,8.08 3,7.6M21,7.6C22.1,8.08 22.38,9.75 21.59,11.32C20.8,12.89 19.26,13.77 18.13,13.28C17,12.79 16.74,11.13 17.5,9.55C18.31,8 19.86,7.11 21,7.6M19.33,18.38C19.37,19.32 18.65,20.36 17.79,20.75C16,21.57 13.88,19.87 11.89,19.87C9.9,19.87 7.76,21.64 6,20.75C5,20.26 4.31,18.96 4.44,17.88C4.62,16.39 6.41,15.59 7.47,14.5C8.88,13.09 9.88,10.44 11.89,10.44C13.89,10.44 14.95,13.05 16.3,14.5C17.41,15.72 19.26,16.75 19.33,18.38Z", fi = "M8,5.14V19.14L19,12.14L8,5.14Z", mi = "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z", bi = "M12 22H6A2 2 0 0 1 8 20V8H2V5H16V8H10V20A2 2 0 0 1 12 22M22 2V22H20V15H15V22H13V14A2 2 0 0 1 15 12H20V2Z", yi = "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z", $i = "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z", at = "M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M14,3.8C15,3.8 15.8,3 15.8,2C15.8,1 15,0.2 14,0.2C13,0.2 12.2,1 12.2,2C12.2,3 13,3.8 14,3.8Z";
-const xi = {
+var Xt = "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z", Qt = "M7 11H9V13H7V11M21 5V19C21 20.11 20.11 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H6V1H8V3H16V1H18V3H19C20.11 3 21 3.9 21 5M5 7H19V5H5V7M19 19V9H5V19H19M15 13V11H17V13H15M11 13V11H13V13H11M7 15H9V17H7V15M15 17V15H17V17H15M11 17V15H13V17H11Z", et = "M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z", tt = "M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z", ei = "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z", ti = "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z", ii = "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", si = "M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z", ri = "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", oi = "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z", ai = "M14.12,10.47L12,12.59L9.87,10.47L8.46,11.88L10.59,14L8.47,16.12L9.88,17.53L12,15.41L14.12,17.53L15.53,16.12L13.41,14L15.53,11.88L14.12,10.47M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9Z", ni = "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z", li = "M14,14H16L12,10L8,14H10V18H14V14M6,7H18V19C18,19.5 17.8,20 17.39,20.39C17,20.8 16.5,21 16,21H8C7.5,21 7,20.8 6.61,20.39C6.2,20 6,19.5 6,19V7M19,4V6H5V4H8.5L9.5,3H14.5L15.5,4H19Z", it = "M12 10C10.9 10 10 10.9 10 12S10.9 14 12 14 14 13.1 14 12 13.1 10 12 10M16 2H8C6.9 2 6 2.9 6 4V20C6 21.1 6.9 22 8 22H16C17.1 22 18 21.1 18 20V4C18 2.9 17.1 2 16 2M16 20H8V4H16V20Z", hi = "M14 15C14 16.11 13.11 17 12 17S10 16.11 10 15 10.9 13 12 13 14 13.9 14 15M18 4V20C18 21.1 17.11 22 16 22H8C6.9 22 6 21.11 6 20V4C6 2.9 6.9 2 8 2H16C17.11 2 18 2.9 18 4M10.5 7C10.5 7.83 11.17 8.5 12 8.5S13.5 7.83 13.5 7 12.83 5.5 12 5.5 10.5 6.17 10.5 7M16 10H8V20H16V10Z", di = "M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z", ci = "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", pi = "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z", ui = "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z", gi = "M9 6V11H7V7H5V11H3V9H1V21H3V19H5V21H7V19H9V21H11V19H13V21H15V19H17V21H19V19H21V21H23V9H21V11H19V7H17V11H15V6H13V11H11V6H9M3 13H5V17H3V13M7 13H9V17H7V13M11 13H13V17H11V13M15 13H17V17H15V13M19 13H21V17H19V13Z", vi = "M19 16H22L12 7L2 16H5L12 9.69L19 16M7 8.81V7H4V11.5L7 8.81Z", st = "M7 13H3C2.45 13 2 12.55 2 12S2.45 11 3 11H7C7.55 11 8 11.45 8 12S7.55 13 7 13M6 8C6 7.45 5.55 7 5 7H4C3.45 7 3 7.45 3 8S3.45 9 4 9H5C5.55 9 6 8.55 6 8M22 12C22 14.76 19.76 17 17 17H4C3.45 17 3 16.55 3 16S3.45 15 4 15H13C12.58 14.42 12.25 13.74 12.1 13H10C9.45 13 9 12.55 9 12S9.45 11 10 11H12.1C12.25 10.26 12.58 9.58 13 9H8C7.45 9 7 8.55 7 8S7.45 7 8 7H17C19.76 7 22 9.24 22 12Z", fi = "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z", rt = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L10.11,5.22L16,8.61L17.96,7.5L12,4.15M6.04,7.5L12,10.85L13.96,9.75L8.08,6.35L6.04,7.5M5,15.91L11,19.29V12.58L5,9.21V15.91M19,15.91V9.21L13,12.58V19.29L19,15.91Z", ot = "M8.35,3C9.53,2.83 10.78,4.12 11.14,5.9C11.5,7.67 10.85,9.25 9.67,9.43C8.5,9.61 7.24,8.32 6.87,6.54C6.5,4.77 7.17,3.19 8.35,3M15.5,3C16.69,3.19 17.35,4.77 17,6.54C16.62,8.32 15.37,9.61 14.19,9.43C13,9.25 12.35,7.67 12.72,5.9C13.08,4.12 14.33,2.83 15.5,3M3,7.6C4.14,7.11 5.69,8 6.5,9.55C7.26,11.13 7,12.79 5.87,13.28C4.74,13.77 3.2,12.89 2.41,11.32C1.62,9.75 1.9,8.08 3,7.6M21,7.6C22.1,8.08 22.38,9.75 21.59,11.32C20.8,12.89 19.26,13.77 18.13,13.28C17,12.79 16.74,11.13 17.5,9.55C18.31,8 19.86,7.11 21,7.6M19.33,18.38C19.37,19.32 18.65,20.36 17.79,20.75C16,21.57 13.88,19.87 11.89,19.87C9.9,19.87 7.76,21.64 6,20.75C5,20.26 4.31,18.96 4.44,17.88C4.62,16.39 6.41,15.59 7.47,14.5C8.88,13.09 9.88,10.44 11.89,10.44C13.89,10.44 14.95,13.05 16.3,14.5C17.41,15.72 19.26,16.75 19.33,18.38Z", mi = "M8,5.14V19.14L19,12.14L8,5.14Z", bi = "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z", yi = "M12 22H6A2 2 0 0 1 8 20V8H2V5H16V8H10V20A2 2 0 0 1 12 22M22 2V22H20V15H15V22H13V14A2 2 0 0 1 15 12H20V2Z", $i = "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z", xi = "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z", at = "M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M14,3.8C15,3.8 15.8,3 15.8,2C15.8,1 15,0.2 14,0.2C13,0.2 12.2,1 12.2,2C12.2,3 13,3.8 14,3.8Z";
+const wi = {
   "mdi:walk": at,
   "mdi:car": et,
   "mdi:paw": ot,
   "mdi:package-variant-closed": rt,
   "mdi:doorbell": it,
-  "mdi:motion-sensor": vi,
+  "mdi:motion-sensor": fi,
   "mdi:motion": st,
-  "mdi:gate": ui,
-  "mdi:home-roof": gi,
-  "mdi:table-chair": bi,
-  "mdi:doorbell-video": li,
+  "mdi:gate": gi,
+  "mdi:home-roof": vi,
+  "mdi:table-chair": yi,
+  "mdi:doorbell-video": hi,
   "mdi:cctv": tt
 }, b = {
-  chevronDown: Qt,
-  chevronUp: ii,
-  chevronLeft: ei,
-  chevronRight: ti,
-  dots: hi,
-  play: fi,
-  volumeOff: $i,
-  volumeOn: yi,
-  fullscreen: ci,
-  fullscreenExit: pi,
-  download: di,
-  delete: ai,
-  deleteForever: oi,
-  restore: ni,
-  calendar: Xt,
-  close: si,
-  alert: Jt,
-  refresh: mi,
-  copy: ri
+  chevronDown: ei,
+  chevronUp: si,
+  chevronLeft: ti,
+  chevronRight: ii,
+  dots: di,
+  play: mi,
+  volumeOff: xi,
+  volumeOn: $i,
+  fullscreen: pi,
+  fullscreenExit: ui,
+  download: ci,
+  delete: ni,
+  deleteForever: ai,
+  restore: li,
+  calendar: Qt,
+  close: ri,
+  alert: Xt,
+  refresh: bi,
+  copy: oi
 }, re = {
   person: at,
   car: et,
@@ -1045,15 +1045,15 @@ const xi = {
   motion: st
 };
 function f(r, e = 24) {
-  return wt`<svg class="i" viewBox="0 0 24 24" width=${e} height=${e} aria-hidden="true"><path d=${r}></path></svg>`;
+  return _t`<svg class="i" viewBox="0 0 24 24" width=${e} height=${e} aria-hidden="true"><path d=${r}></path></svg>`;
 }
-function wi(r, e = 24) {
-  return f(xi[r ?? ""] ?? tt, e);
+function _i(r, e = 24) {
+  return f(wi[r ?? ""] ?? tt, e);
 }
-var _i = Object.defineProperty, M = (r, e, t, s) => {
+var ki = Object.defineProperty, M = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && _i(e, t, i), i;
+  return i && ki(e, t, i), i;
 };
 const Be = (r) => String(r).padStart(2, "0"), K = (r, e, t) => `${r}-${Be(e + 1)}-${Be(t)}`, _e = class _e extends S {
   constructor() {
@@ -1094,7 +1094,7 @@ const Be = (r) => String(r).padStart(2, "0"), K = (r, e, t) => `${r}-${Be(e + 1)
     return n`
       <div class="head">
         <button class="nav" aria-label=${e("calendar.prev")} ?disabled=${h} @click=${() => this.shift(-1)}>${f(b.chevronLeft)}</button>
-        <h2 aria-live="polite">${Kt(this.year, this.month, this.lang)}</h2>
+        <h2 aria-live="polite">${Wt(this.year, this.month, this.lang)}</h2>
         <button class="nav" aria-label=${e("calendar.next")} ?disabled=${l} @click=${() => this.shift(1)}>${f(b.chevronRight)}</button>
       </div>
       <div class="grid" role="grid" @keydown=${this.onKey}>
@@ -1171,7 +1171,7 @@ M([
   v()
 ], k.prototype, "focusDay");
 customElements.get("vigie-calendar") || customElements.define("vigie-calendar", k);
-const W = ["person", "car", "cat", "package", "visitor", "motion"], ki = /^\d{4}-\d{2}-\d{2}$/;
+const W = ["person", "car", "cat", "package", "visitor", "motion"], Ai = /^\d{4}-\d{2}-\d{2}$/;
 function we(r) {
   const e = [];
   return r.locations.length && e.push(`l:${r.locations.join(",")}`), r.types.length && e.push(`t:${r.types.join(",")}`), r.day_to && e.push(`d:${r.day_to}`), e.join(";");
@@ -1180,24 +1180,24 @@ function nt(r) {
   const e = { locations: [], types: [] };
   for (const t of r.split(";")) {
     const [s, i = ""] = t.split(":"), o = i.split(",").filter(Boolean);
-    s === "l" ? e.locations = o.filter((a) => /^[a-z0-9_]{1,32}$/.test(a)) : s === "t" ? e.types = o.filter((a) => W.includes(a)) : s === "d" && ki.test(i) && (e.day_to = i);
+    s === "l" ? e.locations = o.filter((a) => /^[a-z0-9_]{1,32}$/.test(a)) : s === "t" ? e.types = o.filter((a) => W.includes(a)) : s === "d" && Ai.test(i) && (e.day_to = i);
   }
   return e;
 }
-function Ai(r) {
+function Ci(r) {
   const e = /(?:^#|&)vigie=([^&]*)/.exec(r);
   return e ? nt(decodeURIComponent(e[1])) : null;
 }
-function Ci(r, e) {
+function Hi(r, e) {
   const t = r.replace(/^#/, "").split("&").filter((i) => i && !i.startsWith("vigie=")), s = we(e);
   return s && t.push(`vigie=${s}`), t.length ? `#${t.join("&")}` : "";
 }
 function lt(r) {
   return `vigie.filters.${r}`;
 }
-function Hi(r) {
+function Mi(r) {
   if (r.syncUrl) {
-    const e = Ai(r.hash);
+    const e = Ci(r.hash);
     if (e) return e;
   }
   try {
@@ -1207,20 +1207,20 @@ function Hi(r) {
   }
   return { ...r.defaults, locations: [...r.defaults.locations], types: [...r.defaults.types] };
 }
-function Mi(r, e) {
+function Li(r, e) {
   try {
     e.storage?.setItem(lt(e.path), we({ ...r, day_to: void 0 }));
   } catch {
   }
 }
-var Li = Object.defineProperty, A = (r, e, t, s) => {
+var Ti = Object.defineProperty, A = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && Li(e, t, i), i;
+  return i && Ti(e, t, i), i;
 };
-const Ti = 8e3, Si = 120;
+const Si = 8e3, Ei = 120;
 let Ze;
-function Ei(r) {
+function Vi(r) {
   return Ze ??= (async () => {
     const e = document.createElement("video"), t = e.canPlayType('video/mp4; codecs="hvc1.1.6.L150.90"'), s = e.canPlayType('video/mp4; codecs="hev1.1.6.L150.90"');
     let i = !1;
@@ -1268,12 +1268,12 @@ const _ = (C = class extends S {
   }
   // ------------------------------------------------------------------ actions
   async play() {
-    if (C.active && C.active !== this && C.active.unload(), C.active = this, this.log("play"), this.ev.codec === "hevc" && !await Ei(this.diag)) {
+    if (C.active && C.active !== this && C.active.unload(), C.active = this, this.log("play"), this.ev.codec === "hevc" && !await Vi(this.diag)) {
       this.phase = "unsupported", this.log("unsupported", this.diag.hevc ?? "");
       return;
     }
     try {
-      (!this.url || this.exp - Date.now() / 1e3 < Si) && await this.sign();
+      (!this.url || this.exp - Date.now() / 1e3 < Ei) && await this.sign();
     } catch (t) {
       this.fail("player.error", t);
       return;
@@ -1338,7 +1338,7 @@ const _ = (C = class extends S {
   startLoadTimer() {
     window.clearTimeout(this.loadTimer), this.loadTimer = window.setTimeout(() => {
       this.video && this.video.readyState < 1 && this.fail(this.ev.codec === "hevc" ? "player.unsupported" : "player.error", "load timeout");
-    }, Ti);
+    }, Si);
   }
   fail(e, t) {
     window.clearTimeout(this.loadTimer), this.errKey = e, this.phase = e === "player.unsupported" ? "unsupported" : "error", this.diag.error("player", t), this.log("fail", String(t?.message ?? t));
@@ -1517,9 +1517,9 @@ A([
 A([
   w({ type: Number })
 ], _.prototype, "autoplayDelay");
-let Vi = _;
-customElements.get("vigie-player") || customElements.define("vigie-player", Vi);
-const Di = ee`
+let Di = _;
+customElements.get("vigie-player") || customElements.define("vigie-player", Di);
+const Pi = ee`
   :host {
     --vg-gutter: 16px;
     --vg-badge: 33px;
@@ -1849,10 +1849,10 @@ const Di = ee`
     .banner .bar div { transition: none; }
   }
 `;
-var Pi = Object.defineProperty, E = (r, e, t, s) => {
+var Oi = Object.defineProperty, E = (r, e, t, s) => {
   for (var i = void 0, o = r.length - 1, a; o >= 0; o--)
     (a = r[o]) && (i = a(e, t, i) || i);
-  return i && Pi(e, t, i), i;
+  return i && Oi(e, t, i), i;
 };
 const ke = class ke extends S {
   constructor() {
@@ -1929,7 +1929,7 @@ const ke = class ke extends S {
         <div class="badges">${s.types.map((i) => n`<span class="badge t-${i}">${f(re[i], 19)}</span>`)}</div>
         <p class="etitle">${se(s.types, e)}</p>
         <div class="esub">${N(s.day, t, this.lang, e)} • ${s.time} • ${this.loc(s.location)}</div>
-        <div class="meta">${s.purge_at ? e("trash.purge_on", { date: Wt(s.purge_at, this.sc.time_zone, this.lang) }) : e("trash.never")}</div>
+        <div class="meta">${s.purge_at ? e("trash.purge_on", { date: Yt(s.purge_at, this.sc.time_zone, this.lang) }) : e("trash.never")}</div>
         <div class="acts">
           <button class="btn" ?disabled=${this.busy.has(s.key)} @click=${() => this.act(s, "restore")}>
             ${f(b.restore, 20)}${e("trash.restore")}</button>
@@ -1977,7 +1977,7 @@ E([
   v()
 ], H.prototype, "busy");
 customElements.get("vigie-trash") || customElements.define("vigie-trash", H);
-const Oi = 72, Ri = 162, Ui = 66, zi = 400;
+const Ri = 72, Ui = 162, zi = 66, dt = 400;
 function Ni(r) {
   const e = new Float64Array(r.length + 1);
   for (let t = 0; t < r.length; t++) e[t + 1] = e[t] + r[t];
@@ -1993,7 +1993,7 @@ function G(r, e) {
   }
   return s;
 }
-function Fi(r, e, t, s = zi) {
+function Fi(r, e, t, s = dt) {
   return r.length - 1 <= 0 ? { first: 0, last: -1 } : {
     first: G(r, Math.max(0, e - s)),
     last: G(r, e + t + s)
@@ -2004,7 +2004,7 @@ var Ii = Object.defineProperty, $ = (r, e, t, s) => {
     (a = r[o]) && (i = a(e, t, i) || i);
   return i && Ii(e, t, i), i;
 };
-const ge = "0.1.2", ji = {
+const ge = "0.2.0", ji = {
   fr: {
     title: "Titre",
     show_title: "Afficher le titre de la carte",
@@ -2058,7 +2058,7 @@ const ge = "0.1.2", ji = {
 }, Bi = 720, Zi = 150, qi = 5e3, Ki = 320, Ae = class Ae extends S {
   // ------------------------------------------------------------------ lifecycle
   constructor() {
-    super(), this.isPanel = !1, this.config = { type: "custom:vigie-card" }, this.events = [], this.hasMore = !1, this.load = "init", this.showSkeleton = !1, this.filters = { locations: [], types: [] }, this.scrolled = !1, this.width = 0, this.fresh = /* @__PURE__ */ new Set(), this.pending = 0, this.connLost = !1, this.diag = new Zt(), this.api = new Bt(() => this.hass, this.diag), this.cursor = null, this.loadingMore = !1, this.lastBulk = 0, this.started = !1, this.gen = 0, this.view = "feed", this.staleFeed = !1, this.menuScrollTop = 0, this.debugOpen = !1, this.taps = [], this.expandedH = 0, this.measuredVersion = 0, this.range = { first: 0, last: 12 }, this.viewH = 800, this.rafPending = !1, this.onScroll = () => {
+    super(), this.isPanel = !1, this.config = { type: "custom:vigie-card" }, this.events = [], this.hasMore = !1, this.load = "init", this.showSkeleton = !1, this.filters = { locations: [], types: [] }, this.scrolled = !1, this.width = 0, this.fresh = /* @__PURE__ */ new Set(), this.pending = 0, this.connLost = !1, this.diag = new qt(), this.api = new Zt(() => this.hass, this.diag), this.cursor = null, this.loadingMore = !1, this.lastBulk = 0, this.started = !1, this.everScrolled = !1, this.gen = 0, this.view = "feed", this.staleFeed = !1, this.menuScrollTop = 0, this.debugOpen = !1, this.taps = [], this.expandedH = 0, this.measuredVersion = 0, this.range = { first: 0, last: 12 }, this.viewH = 800, this.rafPending = !1, this.onScroll = () => {
       this.rafPending || (this.rafPending = !0, requestAnimationFrame(() => {
         this.rafPending = !1, this.updateRange();
       }));
@@ -2443,7 +2443,7 @@ const ge = "0.1.2", ji = {
       this.connLost && (this.connLost = !1, this.reload());
     }), this.config.debug && this.setDebug(!0);
     const t = this.config.default_filters ?? {};
-    this.filters = Hi({
+    this.filters = Mi({
       hash: window.location.hash,
       storage: window.localStorage,
       path: this.storePath,
@@ -2561,7 +2561,7 @@ const ge = "0.1.2", ji = {
     return e === "split" || e === "auto" && this.width >= Bi;
   }
   rowHeight(e) {
-    return e.kind === "day" ? Oi : !this.split && e.ev.key === this.expanded ? this.expandedH || 560 : e.ev.thumbs.length ? Ri : Ui;
+    return e.kind === "day" ? Ri : !this.split && e.ev.key === this.expanded ? this.expandedH || 560 : e.ev.thumbs.length ? Ui : zi;
   }
   /** Day headers + events + exact offsets; rebuilt only when inputs change (O(n)). */
   feedModel() {
@@ -2594,7 +2594,9 @@ const ge = "0.1.2", ji = {
     if (!e) return;
     const t = e.scrollTop;
     this.menu && Math.abs(t - this.menuScrollTop) > 24 && (this.menu = void 0);
-    const { items: s, offsets: i } = this.feedModel(), o = Fi(i, t, this.viewH);
+    const { items: s, offsets: i } = this.feedModel();
+    t > 0 && (this.everScrolled = !0);
+    const o = Fi(i, t, this.viewH, this.everScrolled ? dt : 0);
     (o.first !== this.range.first || o.last !== this.range.last) && (this.range = o);
     const a = t > 4;
     a !== this.scrolled && (this.scrolled = a), !a && this.pending && this.showPending();
@@ -2667,8 +2669,8 @@ const ge = "0.1.2", ji = {
     return window.location.pathname;
   }
   setFilters(e) {
-    if (this.filters = e, Mi(e, { storage: window.localStorage, path: this.storePath }), this.config.sync_url !== !1) {
-      const t = Ci(window.location.hash, e);
+    if (this.filters = e, Li(e, { storage: window.localStorage, path: this.storePath }), this.config.sync_url !== !1) {
+      const t = Hi(window.location.hash, e);
       history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${t}`);
     }
     this.feed?.scrollTo({ top: 0 }), this.reload();
@@ -2766,7 +2768,7 @@ const ge = "0.1.2", ji = {
       ${t.map((i) => n`<button class="chip loc" aria-pressed=${this.filters.locations.includes(i.key)}
           @click=${() => this.toggleLocation(i.key)} @contextmenu=${(o) => this.only("location", i.key, o)}
           @pointerdown=${(o) => this.pressStart("location", i.key, o)}
-          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${wi(i.icon, 18)}${i.name}</button>`)}
+          @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${_i(i.icon, 18)}${i.name}</button>`)}
       <span class="chipsep"></span>
       ${s.map((i) => n`<button class="chip t-${i}" aria-pressed=${this.filters.types.includes(i)}
           @click=${() => this.toggleType(i)} @contextmenu=${(o) => this.only("type", i, o)}
@@ -2805,7 +2807,7 @@ const ge = "0.1.2", ji = {
     const { items: s, lastOfDay: i, firstOfDay: o, offsets: a } = this.feedModel(), h = Math.min(this.range.first, s.length - 1), l = Math.min(this.range.last, s.length - 1), u = h <= l ? s.slice(h, l + 1) : [];
     return n`<div class="feed" role="region" aria-label=${t("feed.label")} aria-busy=${this.loadingMore} @scroll=${this.onScroll}>
       <div class="spacer" style="height:${a[s.length]}px">
-        ${jt(u, (p) => p.id, (p, d) => n`<div class="slot"
+        ${Bt(u, (p) => p.id, (p, d) => n`<div class="slot"
             style="transform:translateY(${a[h + d]}px)" data-key=${p.kind === "event" ? p.ev.key : c}>
           ${p.kind === "day" ? n`<div class="dayhead" role="heading" aria-level="2"
                 @click=${this.showTitle ? c : this.onTitleTap}>${N(p.day, e, this.uiLang, t)}</div>` : this.renderEvent(p.ev, i.has(p.ev.key), o.has(p.ev.key))}</div>`)}
@@ -2936,7 +2938,7 @@ const ge = "0.1.2", ji = {
     </div>`;
   }
 };
-Ae.styles = [Di, ht];
+Ae.styles = [Pi, ht];
 let y = Ae;
 $([
   w({ attribute: !1 })

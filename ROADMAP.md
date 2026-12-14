@@ -190,7 +190,20 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 - [ ] **4.3 Accessibility.** axe-core with 0 serious or critical violations (P13); screen-reader labels checked; reduced-motion respected.
 - [ ] **4.4 Performance re-run.** P1–P8 re-measured after the polish; no regressions above 10%.
 - [ ] **4.5 Logo and icon final.** Done when: the brand assets are reviewed in the HA integrations page at both themes (P15).
-- [ ] **4.6 Smart crops of stills (SPEC §10, asked for by the user 2026-12-14).**
+- [x] **4.6 Smart crops of stills (SPEC §10, asked for by the user 2026-12-14).** Built 2026-12-14, released as 0.2.0.
+  - **How:**
+    - Bundled YOLOX-Tiny (fp16, 10 MB), run by Vigie's own numpy interpreter (no runtime installs in HA's musl image: spike 3).
+    - The worker is a separate nice-10, single-thread process.
+    - It detects on stills and on posters of events without stills, newest first.
+    - Square crops apply to ≤ 320 px thumbnails only.
+    - The option `smart_crop` defaults to on.
+  - **Proven:**
+    - Runtime vs onnxruntime: max diff < 1e-3 (fp16 weights; 1e-5 with fp32).
+    - People found on HA's demo photos, including the worker end to end.
+    - Recordings untouched; a broken worker stops cleanly.
+    - Dev HA: 217 ms per image on average, 0 errors, crops only where something was found.
+    - Measured during detection: P1 76 ms, P2 60 fps, P7 8 requests.
+  - **Left to the user's checklist:** crop quality on real camera images (day, IR night, fisheye doorbell), and time per image on the N150.
   - **Settled 2026-12-14:**
     - A check on one copied camera JPEG found **no metadata at all**. No EXIF/XMP/comment, nothing after the image; a plain full frame.
     - **The user chose the optional local detection model.**
@@ -214,4 +227,4 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 
 ## Later (spec §10; not scheduled)
 - [ ] v2: merge close clips · favorites · live view · deep links from notifications · multi-select delete
-- [ ] v3: smart crops · natural-language search · statistics · retention and archive rules
+- [ ] v3: natural-language search · statistics · retention and archive rules (smart crops: done in 4.6)
