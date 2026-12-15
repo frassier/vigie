@@ -12,6 +12,7 @@ from PIL import Image
 
 from custom_components.vigie.const import SIGNAL_CHANGES
 from custom_components.vigie.db import Changes
+from custom_components.vigie.detect.crop import CROP_REV
 from custom_components.vigie.smartcrop import MODEL_ID, SmartCrop
 
 from .conftest import put, setup
@@ -124,7 +125,7 @@ async def test_old_crops_are_recomputed_without_redetecting(hass, entry, media):
     await _drain(rt.cache)
     row = db.execute("SELECT crop, w, h, crop_rev, at FROM detections WHERE file_id=?",
                      (sid,)).fetchone()
-    assert row["crop_rev"] == 2 and row["at"] == 0  # recomputed, not re-detected
+    assert row["crop_rev"] == CROP_REV and row["at"] == 0  # recomputed, not re-detected
     assert calls == []  # the model never ran again
     assert (row["crop"], row["w"], row["h"]) == tuple(tight)  # same tight crop, size read back
     assert not os.path.exists(old_thumb)  # the stale cropped thumbnail is gone

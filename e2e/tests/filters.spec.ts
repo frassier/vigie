@@ -7,10 +7,30 @@ import { env, wsCall } from "./helpers/ha";
 const STEP = process.env.STEP ?? "latest";
 const URL = "/dashboard-cameras/fil-actualite";
 
+// the server's events (rows fold a moment seen by several cameras into one)
 const cardState = (page: import("@playwright/test").Page) => card(page).evaluate((c: any) => ({
-  events: c.events.map((e: any) => ({ day: e.day, location: e.location, types: e.types })),
+  events: c.raw.map((e: any) => ({ day: e.day, location: e.location, types: e.types })),
   filters: c.filters,
 }));
+
+/** Ticks a location: its chip on two panes, its row in the "Caméras" dropdown on one column. */
+async function pickLocation(page: import("@playwright/test").Page, name: string) {
+  const c = card(page);
+  if (await c.locator(".dropdowns").count()) {
+    await c.locator(".dd").first().click();
+    await c.locator(".ddpanel button", { hasText: name }).click();
+    await page.keyboard.press("Escape");
+  } else {
+    await c.locator(".chip", { hasText: name }).click();
+  }
+}
+
+const isPicked = (page: import("@playwright/test").Page, name: string) => {
+  const c = card(page);
+  return c.locator(".dropdowns").count().then((n) => n
+    ? expect(c.locator(".dd").first()).toHaveText(new RegExp(name), { timeout: 20_000 })
+    : expect(c.locator(".chip", { hasText: name })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 }));
+};
 
 test.beforeEach(async ({ page }) => {
   await openSignedIn(page, URL);
@@ -20,19 +40,20 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("location chip filters, writes the hash, survives a reload", async ({ page }) => {
-  const c = card(page);
-  await c.locator(".chip", { hasText: "Sonnette" }).click();
-  await expect(c.locator(".chip", { hasText: "Sonnette" })).toHaveAttribute("aria-pressed", "true");
+  await pickLocation(page, "Sonnette");
+  await isPicked(page, "Sonnette");
   await expect.poll(async () => (await cardState(page)).events.every((e) => e.location === "sonnette")).toBe(true);
   expect(page.url()).toContain("vigie=l:sonnette");
   await page.reload();
-  await expect(c.locator(".chip", { hasText: "Sonnette" })).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(card(page).locator(".ev").first()).toBeVisible({ timeout: 20_000 });
+  await isPicked(page, "Sonnette");
   const s = await cardState(page);
   expect(s.events.length).toBeGreaterThan(0);
   expect(s.events.every((e) => e.location === "sonnette")).toBe(true);
 });
 
-test("right-click keeps only one type", async ({ page }) => {
+test("right-click keeps only one type", async ({ page }, info) => {
+  test.skip(!info.project.name.includes("desktop"), "chips: two panes only");
   const c = card(page);
   await c.locator(".chip", { hasText: "Véhicule" }).click({ button: "right" });
   await expect.poll(async () => (await cardState(page)).filters.types).toEqual(["car"]);
@@ -54,7 +75,7 @@ test("calendar: per-day counts match the feed, jump and back", async ({ page }, 
   await target.click();
   await expect(c.locator(".daybar")).toBeVisible();
   // the server's count for that day vs. what the feed holds for it (one Sonnette day fits a page)
-  await c.locator(".chip", { hasText: "Sonnette" }).click();
+  await pickLocation(page, "Sonnette");
   const { days: counts } = await wsCall<{ days: Record<string, number> }>(env().HA_TOKEN,
     { type: "vigie/days", from: day, to: day, locations: ["sonnette"] });
   await expect.poll(async () => (await cardState(page)).events.filter((e) => e.day === day).length,

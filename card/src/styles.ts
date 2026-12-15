@@ -134,6 +134,34 @@ export const styles = css`
   .chip.loc[aria-pressed="true"] { background: var(--vg-text); color: var(--vg-bg); }
   .chip .i { width: 18px; height: 18px; }
   .chipsep { width: 1px; background: var(--vg-line); margin: 6px 2px; flex: none; }
+  /* One column: two dropdowns (cameras, detections) instead of a row of chips to scroll (user). */
+  .dropdowns { display: flex; gap: 8px; padding: 12px 0 14px; flex: 1; min-width: 0; position: relative; }
+  .dd {
+    display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 14px; min-width: 0;
+    border-radius: 17px; background: var(--vg-chip); color: var(--vg-text); font-size: 14px; font-weight: 500;
+  }
+  .dd span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dd .i { width: 18px; height: 18px; flex: none; }
+  .dd .i:last-child { opacity: 0.7; }
+  .dd.on { background: var(--vg-text); color: var(--vg-bg); }
+  .dd.on[class*="t-"] { background: var(--chip-bg); color: var(--chip-fg); }
+  .dd[aria-expanded="true"] .i:last-child { transform: rotate(180deg); }
+  .ddpanel {
+    position: absolute; z-index: 20; top: calc(100% - 8px); left: 0;
+    width: min(320px, 100%); max-height: min(420px, 60vh); overflow-y: auto;
+    background: var(--vg-raised); border-radius: 14px; padding: 6px 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .ddpanel button {
+    display: flex; align-items: center; gap: 14px; width: 100%; height: 50px; padding: 0 16px; font-size: 16px;
+    text-align: left; color: var(--vg-text);
+  }
+  .ddpanel button:hover, .ddpanel button:focus-visible { background: color-mix(in srgb, var(--vg-text) 7%, transparent); }
+  .ddpanel .all { border-bottom: 1px solid var(--vg-divider); }
+  .ddi { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; flex: none;
+         background: var(--chip-bg, var(--vg-chip)); color: var(--chip-fg, var(--vg-text)); }
+  .ddi .i { width: 18px; height: 18px; }
+  .ddl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ddc { width: 20px; flex: none; display: grid; color: var(--vg-person); }
   .divider { height: 1px; background: var(--vg-divider); margin: 0 calc(-1 * var(--vg-gutter)); }
 
   /* ---------------------------------------------------------------- feed */
@@ -237,6 +265,9 @@ export const styles = css`
   .cs-error { color: #ff8a80; }
   .thumb.empty { display: grid; place-items: center; color: var(--vg-muted); }
   .player-wrap { padding: 12px var(--vg-gutter) 0; }
+  /* a moment seen by several cameras: pick whose clip plays */
+  .camsw { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .camt { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
   /* ---------------------------------------------------------------- detail pane (split) */
   .detail { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 24px 32px; }

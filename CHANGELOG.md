@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.2.1
-- **Tighter smart crops.**
-  - The square hugs the subject: 12% margin instead of 30%, and the smallest crop is 15% of the image instead of 30–45%.
+## 0.3.0
+- **New: one row per moment, across cameras.** When several cameras record within the same moment (30 s, or the first clip's length if longer), the feed shows one row: "Personne • 15:09 • Garage, Entrée", with every camera's images. When the row is open, buttons switch between the cameras' clips. Deleting the row sends every camera's recording of that moment to the trash; "Annuler" brings them all back.
+- **New: two filter lists on a phone.** Instead of a row of chips to scroll, "Caméras" and "Détections" each open a list where you tick as many as you like ("Toutes" clears it). With two panes, where every chip fits, the chips stay. The card editor's "Filtres" option picks either one everywhere.
+- **Smart crops fill the square with the subject**, like Netatmo.
+  - The square is the subject's own height or width, plus 4%. Rev 1 (0.2.0) added 30%.
+  - A small, far subject is zoomed in a lot: the smallest crop is 8% of the image.
+  - A person always comes first, then a vehicle, then an animal. Before, a cat next to a person could win when the model was surer of the cat.
   - Clips without a snapshot get their crop cut from the full-resolution video frame, so it stays sharp. It's prepared in the background right after detection.
-  - Crops made by 0.2.0 are recomputed from the boxes already found, without running detection again, and their cached thumbnails are redone.
+  - Existing crops are recomputed from the boxes already found, without running detection again, and their cached thumbnails are redone.
 - **New: an analysis badge on each thumbnail**, in the bottom right corner:
   - hourglass: not analysed yet;
   - frame: cropped on the detected subject;

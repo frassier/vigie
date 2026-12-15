@@ -26,6 +26,10 @@ export interface VgEvent {
   flags: string[];
   trashed_at?: number;
   purge_at?: number | null;
+  /** A moment seen by several cameras (group.ts): its events, oldest first. Card-side only. */
+  members?: VgEvent[];
+  /** Every location of a moment, in order of appearance. Card-side only. */
+  locations?: string[];
 }
 
 export interface ServerConfig {
@@ -68,6 +72,8 @@ export interface CardConfig {
   show_motion?: boolean;
   /** Show the big title (default false: calendar and trash go into the filter bar). */
   show_title?: boolean;
+  /** auto: chips on two panes (there's room), two dropdowns (cameras, detections) on one column. */
+  filter_style?: "auto" | "menus" | "chips";
   /** Small badge on each thumbnail: analysis waiting / cropped / nothing found (default true). */
   show_crop_status?: boolean;
   language?: "auto" | "fr" | "en";

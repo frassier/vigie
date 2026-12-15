@@ -31,6 +31,7 @@ show_title: false               # default false: no title, calendar and trash si
 title: Fil d'actualité          # shown when show_title is true; default "Fil d'actualité" / "Activity"
 theme: netatmo                  # netatmo (dark, default) | ha (follows your Home Assistant theme)
 layout: auto                    # auto (two panes from 720 px wide) | phone | split
+filter_style: auto              # auto (chips on two panes, two dropdowns on one column) | menus | chips
 locations: [cour, sonnette]     # location chips offered; empty = all
 types: [person, car, cat, package, visitor, motion]   # type chips offered; empty = all
 default_filters:                # filters on first display (before you change them)
@@ -48,7 +49,8 @@ debug: false                    # debug overlay (also: tap a day heading 5 times
 ## Using it
 - **Tap an event** (phone) to play its clip. On a wide screen it opens in the right-hand pane.
 - **⋮ menu:** *Download video*, *Delete event*. Deleting moves the files to the trash and offers an Undo. Admins only.
-- **Chips filter** by location and detection. Right-click or long-press a chip to keep only that one.
+- **One row per moment:** when several cameras record at the same moment, they share one row ("Garage, Entrée"), with buttons to switch between their clips.
+- **Filters:** on a phone, "Caméras" and "Détections" each open a list where you tick as many as you like. With two panes, chips filter by location and detection; right-click or long-press a chip to keep only that one.
 - **Calendar** (title bar): days show a dot sized by their number of events. Pick a day to start the feed there.
 - **Trash** (title bar, admins): restore or delete for good. It's emptied automatically after 30 days (configurable).
 - **Keyboard:** ↑/↓ or j/k move, Enter opens, Space plays/pauses, m mutes, f goes fullscreen, ←/→ seek 5 s, Home/End, t today, c calendar, Delete, d download, Esc closes.

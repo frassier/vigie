@@ -41,7 +41,7 @@ describe("Lovelace API", () => {
     const reloads: unknown[] = [];
     c.reload = (o: unknown) => { reloads.push(o); return Promise.resolve(); };
     c.load = "ready";
-    c.events = [{ key: "a", day: "2026-12-14", thumbs: [] }];
+    c.raw = [{ key: "a", ts: 1, day: "2026-12-14", types: [], thumbs: [], flags: [] }];
     c.expanded = "a";
     c.onPush({ kind: "bulk" });
     c.onPush({ kind: "bulk" });

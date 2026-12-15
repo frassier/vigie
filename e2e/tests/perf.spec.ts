@@ -132,7 +132,8 @@ test("the feed reaches the oldest events (2020 file) by scrolling", async ({ pag
     await new Promise((r) => setTimeout(r, 500));
     const days = new Set(c.events.map((e: any) => e.day));
     const heads = [...c.shadowRoot.querySelectorAll(".dayhead")].map((d: Element) => d.textContent);
-    return { events: c.events.length, has2020: days.has("2020-01-01"), oldest: c.events.at(-1)?.day,
+    // raw: every server event (rows fold moments seen by several cameras)
+    return { events: c.raw.length, rows: c.events.length, has2020: days.has("2020-01-01"), oldest: c.events.at(-1)?.day,
              lastHeads: heads.slice(-2), seconds: Math.round((performance.now() - t0) / 1000) };
   }, FIND_CARD);
   save("deep_scroll", res);

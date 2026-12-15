@@ -21,6 +21,7 @@ import {
   mdiDoorbellVideo,
   mdiDotsVertical,
   mdiDownload,
+  mdiEyeOutline,
   mdiFullscreen,
   mdiFullscreenExit,
   mdiGate,
@@ -77,6 +78,8 @@ export const I = {
   cctv: mdiCctv,
   bug: mdiBugOutline,
   copy: mdiContentCopy,
+  check: mdiCheck,
+  eye: mdiEyeOutline,
 };
 
 export const TYPE_ICON: Record<string, string> = {

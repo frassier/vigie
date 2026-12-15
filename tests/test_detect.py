@@ -91,8 +91,15 @@ def test_choose_follows_the_event_types():
     assert choose([p, c], ["car"]) == c
     assert choose([p, c], ["visitor"]) == p  # a visitor is a person at the door
     assert choose([c], ["person"]) is None  # no person found: keep the full frame
-    assert choose([p, c], []) == c  # motion: anything, most confident
+    assert choose([p, c], []) == p  # motion: anything, but a person first
+    assert choose([c], []) == c
     assert choose([p], ["package"]) is None
+    # user, 2026-12-15: "Personne" with an animal in view cropped on the animal
+    cat = Box("cat", 0.95, 0.6, 0.6, 0.9, 0.95)
+    weak = Box("person", 0.4, 0.1, 0.2, 0.2, 0.8)
+    assert choose([cat, weak], ["person", "cat"]) == weak
+    assert choose([cat, weak], ["motion"]) == weak
+    assert choose([cat, weak], ["cat"]) == cat
     # similar confidence (same tenth): the bigger subject wins
     big = Box("person", 0.91, 0.1, 0.1, 0.5, 0.9)
     assert choose([p, big], ["person"]) == big
@@ -112,13 +119,15 @@ def test_square_crop_is_square_inside_and_contains_the_box():
 
 
 def test_crop_is_tight_around_the_subject():
-    """User, 2026-12-14: crops weren't tight enough. A person 40% of the frame tall gets a crop
-    barely bigger than them (12% margin), not half the picture."""
+    """User, 2026-12-14 and 12-15: crops weren't tight enough ("exactly to the detection, like
+    Netatmo"). The square's side is the subject's longer side plus a sliver, not more."""
     person = Box("person", 0.9, 0.45, 0.4, 0.55, 0.8)  # 0.1 x 0.4 of a 1920x1080 frame
-    x0, _, x1, _ = square_crop(person, 1920, 1080)
+    x0, y0, x1, y1 = square_crop(person, 1920, 1080)
     side = x1 - x0
-    assert side <= 0.4 * 1080 * 1.13
+    assert side <= 0.4 * 1080 * 1.05
     assert side >= 0.4 * 1080  # the whole person fits
+    assert y0 <= 0.4 * 1080 and y1 >= 0.8 * 1080  # head to feet, nothing shaved off
+    assert 0.4 * 1080 - y0 <= 0.03 * 1080  # and almost no room above the head
     small = Box("cat", 0.9, 0.5, 0.5, 0.52, 0.52)  # tiny: the minimum size applies
     s0, _, s1, _ = square_crop(small, 1920, 1080)
     assert s1 - s0 == round(MIN_FRAC * 1080)

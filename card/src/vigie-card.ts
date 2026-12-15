@@ -8,6 +8,7 @@ import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { CROP_ICON, I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./calendar";
 import { encodeFilters, loadFilters, saveFilters, writeHash } from "./filters";
+import { clipMember, groupEvents, membersOf } from "./group";
 import "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
@@ -25,7 +26,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 
 const EDITOR = {
   fr: {
@@ -36,6 +37,8 @@ const EDITOR = {
     theme: "Thème", theme_netatmo: "Netatmo (sombre)", theme_ha: "Thème de Home Assistant",
     layout: "Disposition", auto: "Automatique", layout_phone: "Une colonne", layout_split: "Deux volets",
     layout_help: "Automatique : deux volets à partir de 720 px de large.",
+    filter_style: "Filtres", filter_menus: "Deux listes (caméras, détections)", filter_chips: "Pastilles",
+    filter_style_help: "Automatique : pastilles en deux volets, deux listes en une colonne.",
     locations: "Emplacements proposés", locations_help: "Vide : tous les emplacements configurés.",
     types: "Types proposés", types_help: "Vide : tous les types.",
     default_filters: "Filtres au premier affichage",
@@ -51,6 +54,8 @@ const EDITOR = {
     theme: "Theme", theme_netatmo: "Netatmo (dark)", theme_ha: "Home Assistant theme",
     layout: "Layout", auto: "Automatic", layout_phone: "One column", layout_split: "Two panes",
     layout_help: "Automatic: two panes from 720 px wide.",
+    filter_style: "Filters", filter_menus: "Two lists (cameras, detections)", filter_chips: "Chips",
+    filter_style_help: "Automatic: chips on two panes, two lists on one column.",
     locations: "Offered locations", locations_help: "Empty: every configured location.",
     types: "Offered types", types_help: "Empty: every type.",
     default_filters: "Filters on first display",
@@ -73,7 +78,16 @@ export class VigieCard extends LitElement {
   @property({ attribute: false }) isPanel = false;
   @state() private config: CardConfig = { type: "custom:vigie-card" };
   @state() private sc?: ServerConfig;
-  @state() private events: VgEvent[] = [];
+  /** Events as the server sends them (one per camera clip or still burst), newest first. */
+  @state() private raw: VgEvent[] = [];
+  private grouped?: { raw: VgEvent[]; rows: VgEvent[] };
+  /** The rows: events that start together on several cameras are one moment (group.ts). */
+  private get events(): VgEvent[] {
+    if (this.grouped?.raw !== this.raw) this.grouped = { raw: this.raw, rows: groupEvents(this.raw) };
+    return this.grouped.rows;
+  }
+  /** Which camera's clip plays in a moment (row key -> member key). */
+  @state() private clipPick = new Map<string, string>();
   @state() private hasMore = false;
   @state() private load: LoadState = "init";
   @state() private loadError?: string;
@@ -106,6 +120,9 @@ export class VigieCard extends LitElement {
     for (const t of config.types ?? []) if (!TYPE_KEYS.includes(t)) throw new Error(`Unknown type: ${t}`);
     if (config.theme && !["netatmo", "ha"].includes(config.theme)) throw new Error("theme: netatmo | ha");
     if (config.layout && !["auto", "phone", "split"].includes(config.layout)) throw new Error("layout: auto | phone | split");
+    if (config.filter_style && !["auto", "menus", "chips"].includes(config.filter_style)) {
+      throw new Error("filter_style: auto | menus | chips");
+    }
     if (config.page_size !== undefined && !(config.page_size >= 10 && config.page_size <= 200)) {
       throw new Error("page_size: 10-200");
     }
@@ -145,6 +162,8 @@ export class VigieCard extends LitElement {
           { name: "layout", selector: { select: { mode: "dropdown", options: [
             { value: "auto", label: L.auto }, { value: "phone", label: L.layout_phone }, { value: "split", label: L.layout_split }] } } },
         ] },
+        { name: "filter_style", selector: { select: { mode: "dropdown", options: [
+          { value: "auto", label: L.auto }, { value: "menus", label: L.filter_menus }, { value: "chips", label: L.filter_chips }] } } },
         { name: "locations", selector: { select: { multiple: true, custom_value: true, options:
           ["cour", "abri", "terrasse", "sonnette"].map((k) => ({ value: k, label: k })) } } },
         { name: "types", selector: { select: { multiple: true, options:
@@ -206,6 +225,7 @@ export class VigieCard extends LitElement {
       if (this.confirm) this.confirm = undefined;
       else if (this.lightbox) this.lightbox = undefined;
       else if (this.menu) this.closeMenu();
+      else if (this.dd) this.closeDropdown(true);
       else if (this.calOpen) this.calOpen = false;
       else if (this.expanded) { this.expanded = undefined; this.focusSelected(); }
       else return;
@@ -213,7 +233,7 @@ export class VigieCard extends LitElement {
       e.stopPropagation();
       return;
     }
-    if (this.confirm || this.menu || this.calOpen || this.view !== "feed") return;
+    if (this.confirm || this.menu || this.dd || this.calOpen || this.view !== "feed") return;
     if (this.lightbox) {
       if (k === "ArrowLeft" || k === "ArrowRight") this.stepLightbox(k === "ArrowRight" ? 1 : -1);
       else return;
@@ -245,7 +265,7 @@ export class VigieCard extends LitElement {
       case "t": this.backToLatest(); break;
       case "c": this.calOpen = true; break;
       case "Delete": if (sel && this.canDelete()) this.askDelete(sel.key); else return; break;
-      case "d": if (sel?.has_clip) void this.download(sel.key); else return; break;
+      case "d": if (sel?.has_clip) void this.download(this.clipOf(sel).key); else return; break;
       default: return;
     }
     e.preventDefault();
@@ -397,6 +417,11 @@ export class VigieCard extends LitElement {
     return ev.has_clip;
   }
 
+  /** The event whose clip a row plays (a moment can hold several cameras' clips). */
+  private clipOf(ev: VgEvent): VgEvent {
+    return clipMember(ev, this.clipPick.get(ev.key));
+  }
+
   private canDelete() {
     return !!this.sc?.can_delete;
   }
@@ -430,25 +455,42 @@ export class VigieCard extends LitElement {
     };
   }
 
+  /** Deleting a row deletes every camera's event of that moment (each one goes to the trash). */
   private async deleteEvent(key: string) {
-    const ev = this.events.find((e) => e.key === key);
-    try {
-      await this.api.call({ type: "vigie/delete", key });
-    } catch (err) {
-      this.showToast(this.t(errorKey(err)));
+    const row = this.events.find((e) => e.key === key);
+    const members = row ? membersOf(row) : [];
+    const done: VgEvent[] = [];
+    let failure: unknown;
+    for (const m of members) {
+      try {
+        await this.api.call({ type: "vigie/delete", key: m.key });
+        done.push(m);
+      } catch (err) {
+        failure = err;
+        break;
+      }
+    }
+    if (done.length) {
+      const gone = new Set(done.map((m) => m.key));
+      this.raw = this.raw.filter((e) => !gone.has(e.key));
+      if (this.expanded === key) this.expanded = undefined;
+      if (this.selected === key) this.selected = undefined;
+    }
+    if (failure) {
+      this.showToast(this.t(errorKey(failure)));
       return;
     }
-    this.events = this.events.filter((e) => e.key !== key);
-    if (this.expanded === key) this.expanded = undefined;
-    if (this.selected === key) this.selected = undefined;
-    this.showToast(this.t("toast.deleted"), { label: this.t("undo"), run: () => void this.undoDelete(key, ev) });
+    this.showToast(this.t("toast.deleted"), { label: this.t("undo"), run: () => void this.undoDelete(done) });
   }
 
-  private async undoDelete(key: string, ev?: VgEvent) {
+  private async undoDelete(evs: VgEvent[]) {
     try {
-      await this.api.call({ type: "vigie/restore", key });
-      const fresh = (await this.api.refresh([key])).events[0] ?? ev;
-      if (fresh && !this.events.some((e) => e.key === key)) this.insertSorted(fresh);
+      for (const ev of evs) await this.api.call({ type: "vigie/restore", key: ev.key });
+      const fresh = new Map((await this.api.refresh(evs.map((e) => e.key))).events.map((e) => [e.key, e]));
+      for (const ev of evs) {
+        const x = fresh.get(ev.key) ?? ev;
+        if (!this.raw.some((e) => e.key === x.key)) this.insertSorted(x);
+      }
       this.showToast(this.t("toast.restored"));
     } catch (err) {
       this.showToast(this.t(errorKey(err)));
@@ -484,7 +526,7 @@ export class VigieCard extends LitElement {
     return html`<div class="menu-catcher" @click=${() => this.closeMenu()}></div>
       <div class="menu" role="menu" style="top:${m.top}px;right:${m.right}px"
           @keydown=${(e: KeyboardEvent) => this.menuKeys(e)}>
-        ${this.canDownload(ev) ? html`<button role="menuitem" @click=${() => { this.menu = undefined; void this.download(ev.key); }}>
+        ${this.canDownload(ev) ? html`<button role="menuitem" @click=${() => { this.menu = undefined; void this.download(this.clipOf(ev).key); }}>
           ${icon(I.download)}${t("menu.download")}</button>` : nothing}
         ${this.canDelete() ? html`<button role="menuitem" class="danger" @click=${() => this.askDelete(ev.key)}>
           ${icon(I.delete)}${t("menu.delete")}</button>` : nothing}
@@ -557,7 +599,7 @@ export class VigieCard extends LitElement {
 
   protected updated(changed: PropertyValues) {
     this.observeFeed();
-    if (changed.has("events") || changed.has("load")) this.updateRange();
+    if (changed.has("raw") || changed.has("load")) this.updateRange();
     if (changed.has("expanded")) this.observeExpanded();
     if (!this.diag.marks.first_events && this.events.length && this.renderRoot.querySelector(".ev")) {
       requestAnimationFrame(() => {
@@ -619,8 +661,8 @@ export class VigieCard extends LitElement {
                                             this.api.events(this.filters, this.pageSize)]);
       if (gen !== this.gen) return;
       this.sc = sc;
-      if (soft && this.expanded && !page.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
-      this.events = page.events;
+      this.raw = page.events;
+      if (soft && this.expanded && !this.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
       this.cursor = page.next_cursor;
       this.hasMore = page.has_more;
       this.load = "ready";
@@ -644,8 +686,8 @@ export class VigieCard extends LitElement {
     try {
       const page = await this.api.events(this.filters, this.pageSize, this.cursor);
       if (gen !== this.gen) return;
-      const known = new Set(this.events.map((e) => e.key));
-      this.events = [...this.events, ...page.events.filter((e) => !known.has(e.key))];
+      const known = new Set(this.raw.map((e) => e.key));
+      this.raw = [...this.raw, ...page.events.filter((e) => !known.has(e.key))];
       this.cursor = page.next_cursor ?? this.cursor;
       this.hasMore = page.has_more;
     } catch (err) {
@@ -691,17 +733,17 @@ export class VigieCard extends LitElement {
       return;
     }
     if (m.kind === "removed" && m.key) {
-      this.events = this.events.filter((e) => e.key !== m.key);
-      if (this.expanded === m.key) this.expanded = undefined;
+      this.raw = this.raw.filter((e) => e.key !== m.key);
+      if (this.expanded && !this.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
       return;
     }
     const ev = m.event;
     if (!ev) return;
-    const i = this.events.findIndex((e) => e.key === ev.key);
+    const i = this.raw.findIndex((e) => e.key === ev.key);
     if (i >= 0) {
-      const next = [...this.events];
+      const next = [...this.raw];
       next[i] = ev;
-      this.events = next;
+      this.raw = next;
       return;
     }
     if (m.kind !== "added" || this.filters.day_to) {
@@ -722,11 +764,11 @@ export class VigieCard extends LitElement {
   }
 
   private insertSorted(ev: VgEvent) {
-    const next = [...this.events];
+    const next = [...this.raw];
     let i = 0;
     while (i < next.length && next[i].ts > ev.ts) i++;
     next.splice(i, 0, ev);
-    this.events = next;
+    this.raw = next;
   }
 
   private showPending() {
@@ -883,13 +925,14 @@ export class VigieCard extends LitElement {
   /** Signed thumbnail links expire: refresh the visible ones a few minutes before. */
   private async refreshThumbs(visible: VgEvent[]) {
     const soon = Date.now() / 1000 + 300;
-    const keys = visible.filter((e) => e.thumbs.length && e.thumbs_exp < soon).map((e) => e.key);
+    const keys = visible.filter((e) => e.thumbs.length && e.thumbs_exp < soon)
+      .flatMap((e) => membersOf(e).map((m) => m.key));
     if (!keys.length || this.refreshing) return;
     this.refreshing = true;
     try {
       const page = await this.api.refresh(keys.slice(0, 200));
       const fresh = new Map(page.events.map((e) => [e.key, e]));
-      this.events = this.events.map((e) => fresh.get(e.key) ?? e);
+      this.raw = this.raw.map((e) => fresh.get(e.key) ?? e);
     } catch (err) {
       this.diag.error("refresh_thumbs", err);
     } finally {
@@ -1003,7 +1046,9 @@ export class VigieCard extends LitElement {
               ? html`<div class="titlebar"><h1 @click=${this.onTitleTap}>${title}</h1>${this.renderTools()}</div>`
               : nothing}
           ${this.view === "feed"
-            ? this.showTitle ? this.renderChips() : html`<div class="filterbar">${this.renderChips()}${this.renderTools()}</div>`
+            ? html`${this.showTitle ? this.renderFilters()
+                : html`<div class="filterbar">${this.renderFilters()}${this.renderTools()}</div>`}
+                ${this.renderDaybar()}`
             : html`<div style="height:12px"></div>`}
           <div class="divider"></div>
         </div>
@@ -1020,6 +1065,7 @@ export class VigieCard extends LitElement {
                   tz=${this.tz} lang=${this.uiLang} selected=${this.filters.day_to ?? nothing}
                   @vg-day=${(e: CustomEvent) => this.pickDay(e.detail.day)}></vigie-calendar></div>`
           : nothing}
+        ${this.dd && this.useMenus && this.view === "feed" ? html`<div class="menu-catcher" @click=${() => this.closeDropdown()}></div>` : nothing}
         ${this.renderMenu()}
         ${this.renderDebug()}
         ${this.renderLightbox()}
@@ -1062,13 +1108,107 @@ export class VigieCard extends LitElement {
     e.preventDefault();
   };
 
+  /** The locations and types the filters offer (an empty list in the editor means "all"). */
+  private offered() {
+    const locs = (this.sc?.locations ?? []).filter((l) => !this.config.locations?.length || this.config.locations.includes(l.key));
+    let types = (this.config.types?.length ? this.config.types : TYPE_KEYS) as TypeKey[];
+    if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
+    return { locs, types };
+  }
+
+  /** Dropdowns or chips (filter_style). Auto: chips on two panes, where every chip fits without
+   *  scrolling; two dropdowns (cameras, detections) on one column, where chips had to scroll (user). */
+  private get useMenus(): boolean {
+    const s = this.config.filter_style ?? "auto";
+    return s === "menus" || (s === "auto" && !this.split);
+  }
+
+  private renderFilters() {
+    return this.useMenus ? this.renderMenus() : this.renderChips();
+  }
+
+  // ------------------------------------------------------------------ filter dropdowns
+  @state() private dd?: "loc" | "type";
+  private ddOpener?: HTMLElement;
+
+  private openDropdown(which: "loc" | "type", e: Event) {
+    if (this.dd === which) { this.closeDropdown(); return; }
+    this.ddOpener = e.currentTarget as HTMLElement;
+    this.dd = which;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".ddpanel button")?.focus());
+  }
+
+  private closeDropdown(refocus = false) {
+    this.dd = undefined;
+    if (refocus) this.ddOpener?.focus();
+  }
+
+  /** Arrow keys move between the list's rows; Tab leaves (and closes) it. */
+  private onDropdownKey = (e: KeyboardEvent) => {
+    const items = [...this.renderRoot.querySelectorAll<HTMLElement>(".ddpanel button")];
+    const i = items.indexOf(e.composedPath()[0] as HTMLElement);
+    let next = -1;
+    if (e.key === "ArrowDown") next = Math.min(items.length - 1, i + 1);
+    else if (e.key === "ArrowUp") next = Math.max(0, i - 1);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    else if (e.key === "Tab") { this.closeDropdown(); return; }
+    else return;
+    items[next]?.focus();
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  /** "Garage", "Garage +2", or the category's name when nothing is picked (= all). */
+  private ddLabel(picked: string[], name: (k: string) => string, none: string) {
+    if (!picked.length) return none;
+    return picked.length === 1 ? name(picked[0]) : `${name(picked[0])} +${picked.length - 1}`;
+  }
+
+  private renderMenus() {
+    const t = this.t;
+    const f = this.filters;
+    const typ = (f.types.length === 1 ? f.types[0] : undefined) as TypeKey | undefined;
+    // label + chevron only: with icons, "Détections" didn't fit beside the calendar on a phone
+    return html`<div class="dropdowns" role="toolbar" aria-label=${t("filters.label")}>
+      <button class="dd ${f.locations.length ? "on" : ""}" aria-haspopup="menu" aria-expanded=${this.dd === "loc"}
+        aria-label="${t("filters.cameras")} : ${this.ddLabel(f.locations, (k) => this.locName(k), t("filters.all_cameras"))}"
+        @click=${(e: Event) => this.openDropdown("loc", e)}>
+        <span>${this.ddLabel(f.locations, (k) => this.locName(k), t("filters.cameras"))}</span>
+        ${icon(I.chevronDown, 18)}</button>
+      <button class="dd ${f.types.length ? "on" : ""} ${typ ? `t-${typ}` : ""}" aria-haspopup="menu" aria-expanded=${this.dd === "type"}
+        aria-label="${t("filters.types")} : ${this.ddLabel(f.types, (k) => t(`type.${k}`), t("filters.all_types"))}"
+        @click=${(e: Event) => this.openDropdown("type", e)}>
+        <span>${this.ddLabel(f.types, (k) => t(`type.${k}`), t("filters.types"))}</span>
+        ${icon(I.chevronDown, 18)}</button>
+      ${this.renderDropdown()}
+    </div>`;
+  }
+
+  /** The open list: several can be ticked; changes apply at once, the list stays open. */
+  private renderDropdown() {
+    if (!this.dd || !this.sc || this.view !== "feed") return nothing;
+    const t = this.t;
+    const { locs, types } = this.offered();
+    const row = (checked: boolean, cls: string, ic: unknown, label: string, run: () => void) =>
+      html`<button role="menuitemcheckbox" aria-checked=${checked} class=${cls} @click=${run}>
+        <span class="ddi">${ic}</span><span class="ddl">${label}</span>
+        <span class="ddc">${checked ? icon(I.check, 20) : nothing}</span></button>`;
+    const isLoc = this.dd === "loc";
+    const picked = isLoc ? this.filters.locations : this.filters.types;
+    return html`<div class="ddpanel" role="menu" aria-label=${t(isLoc ? "filters.cameras" : "filters.types")} @keydown=${this.onDropdownKey}>
+        ${row(!picked.length, "all", icon(isLoc ? I.cctv : I.eye, 20), t(isLoc ? "filters.all_cameras" : "filters.all_types"),
+          () => this.setFilters(isLoc ? { ...this.filters, locations: [] } : { ...this.filters, types: [] }))}
+        ${isLoc
+          ? locs.map((l) => row(picked.includes(l.key), "loc", namedIcon(l.icon, 20), l.name, () => this.toggleLocation(l.key)))
+          : types.map((k) => row(picked.includes(k), `t-${k}`, icon(TYPE_ICON[k], 20), t(`type.${k}`), () => this.toggleType(k)))}
+      </div>`;
+  }
+
   private renderChips() {
     if (!this.sc) return html`<div class="chips"></div>`;
     const t = this.t;
-    // an empty list from the editor means "all", like a missing key
-    const locs = this.sc.locations.filter((l) => !this.config.locations?.length || this.config.locations.includes(l.key));
-    let types = (this.config.types?.length ? this.config.types : TYPE_KEYS) as TypeKey[];
-    if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
+    const { locs, types } = this.offered();
     return html`<div class="chips" role="toolbar" aria-label=${t("filters.label")} @wheel=${this.onChipsWheel}>
       ${locs.map((l) => html`<button class="chip loc" aria-pressed=${this.filters.locations.includes(l.key)}
           @click=${() => this.toggleLocation(l.key)} @contextmenu=${(e: Event) => this.only("location", l.key, e)}
@@ -1079,8 +1219,12 @@ export class VigieCard extends LitElement {
           @click=${() => this.toggleType(k)} @contextmenu=${(e: Event) => this.only("type", k, e)}
           @pointerdown=${(e: PointerEvent) => this.pressStart("type", k, e)}
           @pointerup=${this.pressEnd} @pointerleave=${this.pressEnd}>${icon(TYPE_ICON[k], 18)}${t(`type.${k}`)}</button>`)}
-    </div>
-    ${this.filters.day_to
+    </div>`;
+  }
+
+  private renderDaybar() {
+    const t = this.t;
+    return html`${this.filters.day_to
       ? html`<div class="daybar"><span>${dayLabel(this.filters.day_to, todayIn(this.tz), this.uiLang, t)}
             ${this.load === "ready" && this.events[0]?.day !== this.filters.day_to
               ? html`<span class="daynote">${t("empty.day.title")}</span>` : nothing}</span>
@@ -1159,9 +1303,9 @@ export class VigieCard extends LitElement {
     const pos = this.feedModel().evPos.get(ev.key) ?? 0;
     return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
         ${this.menu?.key === ev.key ? "menuopen" : ""}
-        ${last ? "last" : ""} ${first ? "first" : ""} ${this.fresh.has(ev.key) ? "fresh" : ""}"
+        ${last ? "last" : ""} ${first ? "first" : ""} ${membersOf(ev).some((m) => this.fresh.has(m.key)) ? "fresh" : ""}"
         role="article" tabindex=${tabbable ? 0 : -1} aria-posinset=${pos} aria-setsize=${this.hasMore ? -1 : this.events.length}
-        aria-label="${title}, ${dayLabel(ev.day, todayIn(this.tz), this.uiLang, t)}, ${ev.time}, ${this.locName(ev.location)}"
+        aria-label="${title}, ${dayLabel(ev.day, todayIn(this.tz), this.uiLang, t)}, ${ev.time}, ${this.locText(ev)}"
         @focus=${(e: FocusEvent) => { if (e.target === e.currentTarget && this.selected !== ev.key) this.selected = ev.key; }}
         data-key=${ev.key}>
       <div class="spine-head"></div>
@@ -1170,7 +1314,7 @@ export class VigieCard extends LitElement {
       <div class="head">
         <div class="titles" @click=${() => this.toggle(ev)}>
           <p class="etitle">${title}</p>
-          <div class="esub">${ev.time} • ${this.locName(ev.location)}</div>
+          <div class="esub">${ev.time} • ${this.locText(ev)}</div>
         </div>
         <div class="actions">
           ${!this.split && ev.has_clip
@@ -1189,11 +1333,31 @@ export class VigieCard extends LitElement {
     </div>`;
   }
 
-  private renderPlayer(ev: VgEvent, autoplay: boolean, posterW = 640) {
-    if (!ev.has_clip) return html`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
+  private renderPlayer(row: VgEvent, autoplay: boolean, posterW = 640) {
+    if (!row.has_clip) return html`<div class="placeholder" style="height:120px">${this.t("no_video")}</div>`;
+    const ev = this.clipOf(row);
     const poster = ev.thumbs[0] ? this.thumbSrc(ev.thumbs[0].src, posterW) : "";
-    return html`<vigie-player .ev=${ev} .api=${this.api} .diag=${this.diag} .t=${this.t}
+    return html`${this.renderCamSwitch(row, ev)}<vigie-player .ev=${ev} .api=${this.api} .diag=${this.diag} .t=${this.t}
       poster=${poster} ?autoplay=${autoplay} autoplayDelay="350"></vigie-player>`;
+  }
+
+  /** A moment with clips from several cameras: one button per clip, the playing one pressed. */
+  private renderCamSwitch(row: VgEvent, playing: VgEvent) {
+    const clips = membersOf(row).filter((m) => m.has_clip);
+    if (clips.length < 2) return nothing;
+    const loc = (key: string) => this.sc?.locations.find((l) => l.key === key);
+    // the same camera twice in a moment: tell its clips apart by time
+    const twice = new Set(clips.map((c) => c.location)).size < clips.length;
+    return html`<div class="camsw" role="group" aria-label=${this.t("filters.cameras")}>${clips.map((c) => html`
+      <button class="chip loc" aria-pressed=${c.key === playing.key}
+        @click=${() => { this.clipPick = new Map(this.clipPick).set(row.key, c.key); }}>
+        ${namedIcon(loc(c.location)?.icon, 18)}${this.locName(c.location)}${twice ? html` <span class="camt">${c.time}</span>` : nothing}
+      </button>`)}</div>`;
+  }
+
+  /** "Garage" or, for a moment seen by several cameras, "Garage, Entrée". */
+  private locText(ev: VgEvent) {
+    return (ev.locations ?? [ev.location]).map((k) => this.locName(k)).join(", ");
   }
 
   private async download(key: string) {
@@ -1258,9 +1422,11 @@ export class VigieCard extends LitElement {
     if (!this.thumbRetried.has(key)) {
       this.thumbRetried.add(key);
       this.diag.error("thumb", "image failed: re-signing once");
-      void this.api.refresh([key]).then((page) => {
-        const fresh = page.events[0];
-        if (fresh) this.events = this.events.map((x) => (x.key === key ? fresh : x));
+      const row = this.events.find((x) => x.key === key);
+      const keys = row ? membersOf(row).map((m) => m.key) : [key];
+      void this.api.refresh(keys).then((page) => {
+        const fresh = new Map(page.events.map((x) => [x.key, x]));
+        if (fresh.size) this.raw = this.raw.map((x) => fresh.get(x.key) ?? x);
       }).catch((err) => this.diag.error("thumb", err));
       return;
     }
@@ -1280,7 +1446,7 @@ export class VigieCard extends LitElement {
         <div class="badges">${ev.types.map((k) => html`<span class="badge t-${k}">${icon(TYPE_ICON[k], 19)}</span>`)}</div>
         <div class="titles">
           <p class="etitle">${eventTitle(ev.types, t)}</p>
-          <div class="esub">${dayLabel(ev.day, today, this.uiLang, t)} • ${ev.time} • ${this.locName(ev.location)}</div>
+          <div class="esub">${dayLabel(ev.day, today, this.uiLang, t)} • ${ev.time} • ${this.locText(ev)}</div>
         </div>
       </div>
       ${ev.thumbs.length > (ev.thumbs[0]?.kind === "poster" ? 1 : 0)
@@ -1289,7 +1455,7 @@ export class VigieCard extends LitElement {
               <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="120" height="120" /></button>`)}</div>`
         : nothing}
       <div class="buttons">
-        ${ev.has_clip ? html`<button class="btn" @click=${() => this.download(ev.key)}>${icon(I.download, 20)}${t("download")}</button>` : nothing}
+        ${ev.has_clip ? html`<button class="btn" @click=${() => this.download(this.clipOf(ev).key)}>${icon(I.download, 20)}${t("download")}</button>` : nothing}
         ${this.canDelete() ? html`<button class="btn danger" @click=${() => this.askDelete(ev.key)}>${icon(I.delete, 20)}${t("delete")}</button>` : nothing}
       </div>
     </section>`;

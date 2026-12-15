@@ -55,13 +55,14 @@ test("every option in the visual editor reaches the card", async ({ page }) => {
              chips: [...c.shadowRoot.querySelectorAll(".chip")].map((e: any) => e.textContent.trim()) };
   }, DEEP);
 
-  await change({ show_title: true, title: "Caméras", theme: "ha", layout: "phone", types: ["person", "car"], show_motion: false,
+  await change({ show_title: true, title: "Caméras", theme: "ha", layout: "phone", filter_style: "chips",
+                 types: ["person", "car"], show_motion: false,
                  page_size: 60, height: "700px", language: "en", sync_url: false, debug: false,
                  locations: ["cour", "sonnette"], default_filters: { types: ["person"] } });
   const p = await preview();
   expect(p.cls).toContain("theme-ha");
   expect(p.h1).toBe("Caméras");
-  expect(p.cfg).toMatchObject({ layout: "phone", page_size: 60, height: "700px", language: "en", sync_url: false });
+  expect(p.cfg).toMatchObject({ layout: "phone", filter_style: "chips", page_size: 60, height: "700px", language: "en", sync_url: false });
   expect(p.chips).toEqual(["Cour", "Sonnette", "Person", "Vehicle"]); // filtered lists, English labels
   expect(errors.filter((e) => /vigie|ha-form|selector/i.test(e))).toEqual([]);
 });

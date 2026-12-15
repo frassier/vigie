@@ -222,6 +222,15 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
     - P7 and P2 show no regression.
     - Screenshots compared with Netatmo refs 01–03.
     - If a local model is used: CPU per still measured (≤ 1 s on the user's server is the target) and the loop stall stays under P4.
+- [x] **4.6b User feedback on 0.2.0 (2026-12-15), built as 0.3.0.**
+  - **Crops:** they fill the square with the subject, like ref 02 (`CROP_REV` 3), and a person beats an animal.
+  - **Filters:** two multi-select dropdowns on one column; chips stay on two panes (`filter_style`).
+  - **Moments:** one row per moment across cameras (card-side, SPEC §3.3).
+  - **Proven:**
+    - 256 pytest, 42 vitest, the full e2e suite.
+    - A new live e2e test: two cameras delivered together make one row, and the camera buttons switch the clip.
+    - The dropdowns' e2e test: several cameras and types ticked, Esc, tap outside, "Toutes", and the panel stays inside the card.
+    - axe passes on all three themes.
 - [ ] **4.7 Release v1.0.0.** Changelog, tag, zip, README screenshots updated.
 - [ ] ⏸ **Polish milestone: stop.**
 

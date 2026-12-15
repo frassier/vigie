@@ -10,11 +10,11 @@ const DIR = `/work/docs/screens/${STEP}/states`;
 const STATES: Record<string, string> = {
   loading: `c.load = "loading"; c.showSkeleton = true;`,
   indexing: `c.sc = { ...c.sc, index: { phase: "scanning", progress: 42 } };`,
-  empty_none: `c.hasMore = false; c.events = []; c.filters = { locations: [], types: [] };`,
-  empty_filters: `c.hasMore = false; c.events = []; c.filters = { locations: ["abri"], types: ["package"] };`,
+  empty_none: `c.hasMore = false; c.raw = []; c.filters = { locations: [], types: [] };`,
+  empty_filters: `c.hasMore = false; c.raw = []; c.filters = { locations: ["abri"], types: ["package"] };`,
   // jumped to a day that the current filters leave empty: older events follow, with a note
   empty_day: `c.hasMore = false; c.filters = { ...c.filters, day_to: "2026-12-01" };
-              c.events = c.events.slice(0, 4).map(e => ({ ...e, day: "2026-11-30" }));`,
+              c.raw = c.raw.slice(0, 4).map(e => ({ ...e, day: "2026-11-30" }));`,
   connection_lost: `c.connLost = true;`,
   integration_missing: `c.load = "error"; c.loadError = "error.integration_missing";`,
   load_error: `c.load = "error"; c.loadError = "not_ready";`,

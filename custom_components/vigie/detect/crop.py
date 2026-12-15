@@ -40,24 +40,33 @@ class Box:
         return cls(str(v[0]), float(v[1]), *(float(x) for x in v[2:6]))
 
 
+# When several kinds are wanted ("Personne, Animal", or plain motion), a person always wins, then
+# a vehicle, then an animal: the cat next to a person was picked when it scored higher (user).
+PRIORITY = {"person": 3, "car": 2, "cat": 1}
+
+
 def choose(boxes: list[Box], event_types: list[str]) -> Box | None:
-    """The box a thumbnail should centre on: one matching the event's types, most confident first,
-    then the biggest. No matching box: no crop (the full frame beats a wrong guess)."""
+    """The box a thumbnail should centre on: one matching the event's types, people first, then
+    the most confident, then the biggest. No matching box: no crop (the full frame beats a wrong
+    guess)."""
     wanted: set[str] = set()
     for t in event_types or ["motion"]:
         wanted |= WANTED.get(t, set())
     cands = [b for b in boxes if b.kind in wanted]
     if not cands:
         return None
-    return max(cands, key=lambda b: (round(b.score, 1), b.area))
+    return max(cands, key=lambda b: (PRIORITY.get(b.kind, 0), round(b.score, 1), b.area))
 
 
 # Crop tightness. Bump CROP_REV whenever these change: stored crops are recomputed from the
 # stored boxes (no re-detection) and cached cropped thumbnails are redone.
 # rev 1 (0.2.0): margin 0.3, min 0.3 (stills) / 0.45 (posters): too loose (user, 2026-12-14).
-CROP_REV = 2
-MARGIN = 0.12  # around the subject's box
-MIN_FRAC = 0.15  # smallest crop, as a share of the image's short side (no postage stamps)
+# rev 2 (0.2.1, unreleased): margin 0.12, min 0.15: still not tight enough (user, 2026-12-15).
+# rev 3: like Netatmo's thumbnails, the subject fills the square: its longer side is the
+# square's side, plus a sliver so edges aren't shaved off; a small, far subject is zoomed in a lot.
+CROP_REV = 3
+MARGIN = 0.04  # around the subject's box
+MIN_FRAC = 0.08  # smallest crop, as a share of the image's short side (no postage stamps)
 
 
 def square_crop(
