@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "vigie"
-VERSION: Final = "0.3.1"
+VERSION: Final = "0.4.0"
 
 # config entry data
 CONF_MEDIA_DIR: Final = "media_dir"
@@ -69,6 +69,9 @@ TYPE_ICONS: Final = {
 
 SIGNAL_CHANGES: Final = "vigie_changes_{}"  # .format(entry_id)
 SIGNAL_PROGRESS: Final = "vigie_progress_{}"
+
+# Home Assistant event, one per clip that has just arrived: for notification automations
+EVENT_NEW_CLIP: Final = "vigie_new_clip"
 
 
 def parse_mapping(text: str) -> dict[str, str]:

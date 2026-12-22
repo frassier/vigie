@@ -38,6 +38,7 @@ STABLE_SECONDS = 2.0
 STABLE_POLL = 0.5
 STABLE_MAX = 600.0
 DEBOUNCE = 0.05
+NEW_CLIP_MAX_AGE = 3600  # older clips dropped into the folder are not news
 CREATED_GRACE = 0.15  # a "created" file with no "opened" within this is a completed rename-in
 
 
@@ -133,6 +134,7 @@ class Indexer:
         camera_map: dict[str, str],
         on_changes: Callable[[Changes], None],
         on_progress: Callable[[Progress], None] | None = None,
+        on_new_clips: Callable[[list[dict]], None] | None = None,
     ) -> None:
         self.hass = hass
         self.store = store
@@ -141,6 +143,7 @@ class Indexer:
         self.camera_map = camera_map
         self._on_changes = on_changes
         self._on_progress = on_progress or (lambda p: None)
+        self._on_new_clips = on_new_clips or (lambda rows: None)
         self.progress = Progress()
         self._scan_lock = asyncio.Lock()
         self._observer: Any = None
@@ -577,7 +580,15 @@ class Indexer:
             await self.store.call("record_skipped", bad)
         if not items:
             return
+        # Clips that have just been recorded are announced. Not those found by a scan: after a
+        # restart or a big copy, that would be a burst of stale notifications.
+        since = time.time() - NEW_CLIP_MAX_AGE
+        news = [p.name for p, _, _ in items if p.kind == "clip" and p.ts >= since]
+        if news:
+            news = sorted(await self.store.call("unknown_names", news))
         self._emit(await self.store.call("add_files", items))
+        if news:
+            self._on_new_clips(await self.store.call("events_of_clips", news))
         # probe new clips right away so the event gets its duration
         clips = await self.store.call("pending_probe", PROBE_BATCH)
         wanted = {p.name for p, _, _ in items if p.kind == "clip"}

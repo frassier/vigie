@@ -52,14 +52,15 @@ describe("moments across cameras (user, 2026-12-15)", () => {
     expect(clipMember(row, a.key).key).toBe(b.key); // no clip there: fall back
   });
 
-  it("a thumbnail leads to its own video, never another camera's", () => {
+  it("a thumbnail plays its own video, else its camera's, else the moment's", () => {
     const a = ev(5000, "a", ["person"]);
     const b = ev(5005, "b", ["person"]);
     const aStill = ev(5010, "a", ["person"], { has_clip: false, duration: null });
     const c = ev(5015, "c", ["person"], { has_clip: false, duration: null });
     const [row] = groupEvents(newestFirst([a, b, aStill, c]));
     const clips = row.thumbs.map((th) => clipForThumb(row, th)?.key);
-    expect(clips).toEqual([a.key, b.key, a.key, undefined]); // c has only a picture
+    expect(clips).toEqual([a.key, b.key, a.key, a.key]); // c has only a picture: the moment's first clip
     expect(clipForThumb(b, b.thumbs[0])).toBe(b); // a row of one event
+    expect(clipForThumb(c, c.thumbs[0])).toBeUndefined(); // no video at all
   });
 });

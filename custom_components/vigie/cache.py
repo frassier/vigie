@@ -170,10 +170,16 @@ class MediaCache:
             fut.set_result(None)
             return None
         finally:
-            self._inflight.pop(key, None)
+            self._release(key, fut)
             self._requests -= 1
             if self._requests == 0:
                 self._idle.set()
+
+    def _release(self, key: tuple[int, str], fut: asyncio.Future) -> None:
+        """The job is over. If it was cancelled, those waiting for it get "nothing", not a hang."""
+        self._inflight.pop(key, None)
+        if not fut.done():
+            fut.set_result(None)
 
     async def _existing(self, fid: int, variant: str) -> str | None:
         row = await self.store.call("cache_get", fid, variant)
@@ -347,11 +353,14 @@ class MediaCache:
         )
         try:
             _, err = await asyncio.wait_for(proc.communicate(), 120)
-        except TimeoutError:
-            proc.kill()
+        except BaseException as exc:  # timed out or cancelled: never leave it writing to tmp
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
             await proc.wait()
             await self.hass.async_add_executor_job(_remove, tmp)
-            raise RuntimeError("ffmpeg timed out") from None
+            if isinstance(exc, TimeoutError):
+                raise RuntimeError("ffmpeg timed out") from None
+            raise
         if proc.returncode != 0 or not await self.hass.async_add_executor_job(_stat_size, tmp):
             await self.hass.async_add_executor_job(_remove, tmp)
             raise RuntimeError(f"ffmpeg failed: {err.decode(errors='replace').strip()[-200:]}")
@@ -530,11 +539,17 @@ class MediaCache:
         key = (f["id"], variant)
         if key in self._failed or key in self._inflight:
             return
+        # Registered like a request: a page asking for the same image waits for this job. Two jobs
+        # would write the same *.tmp file (seen with brand-new clips, 2026-12-22).
+        fut = self.hass.loop.create_future()
+        self._inflight[key] = fut
         try:
-            await make()
+            fut.set_result(await make())
         except Exception as err:
             self._failed.add(key)
             _LOGGER.debug("background %s failed for file %s: %s", variant, f["id"], err)
+        finally:
+            self._release(key, fut)
 
 
 def _stat_size(path: str) -> int:

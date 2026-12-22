@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- **New: notifications that open the right video.** Vigie announces each new clip in Home Assistant with the event `vigie_new_clip`, which carries a link. Put that link in your notification: tapping it opens the timeline and plays that clip, even if your filters hide it. The README has an automation to copy.
+- Changed: tapping a picture always plays its video, in the right-hand pane too. A picture opens full size only when the event has no video at all.
+- Fixed: the preview of a clip that had just arrived could fail to load, when the page and the background job prepared it at the same moment.
+- Fixed: if a device refuses to start a video by itself, the play button shows instead of an endless spinner.
+
 ## 0.3.1
 - **New: tap a thumbnail to play its video.** The row opens and the video starts, muted. In a row with several cameras, each picture opens its own camera's video.
   - A picture that has no video opens full size.

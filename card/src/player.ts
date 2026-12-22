@@ -183,8 +183,20 @@ export class VigiePlayer extends LitElement {
         await v.play().catch((e2) => this.fail("player.error", e2));
       } else if (e?.name !== "AbortError") {
         this.log("play-rejected", e?.name);
+        if (e?.name === "NotAllowedError") {
+          // the device wants a tap first (e.g. iPhone in low power mode): offer the play button
+          window.clearTimeout(this.loadTimer);
+          this.phase = "paused";
+        }
       }
     }
+  }
+
+  /** Play from the start, also when this clip is already on screen. */
+  restart() {
+    const v = this.video;
+    if (v?.getAttribute("src") && v.readyState > 0) v.currentTime = 0;
+    return this.play();
   }
 
   pause() {

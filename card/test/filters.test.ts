@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeFilters, encodeFilters, loadFilters, readHash, saveFilters, writeHash } from "../src/filters";
+import { decodeFilters, encodeFilters, loadFilters, readEventLink, readHash, saveFilters, writeHash } from "../src/filters";
 
 const empty = { locations: [], types: [] };
 
@@ -19,6 +19,14 @@ describe("filter persistence", () => {
     expect(writeHash("#foo=1&vigie=t:car", empty)).toBe("#foo=1");
     expect(readHash("#foo=1&vigie=t%3Acar")).toEqual({ locations: [], types: ["car"] });
     expect(readHash("#foo=1")).toBeNull();
+  });
+  it("reads a link to one event, and only that", () => {
+    const k = "0123456789abcdef";
+    expect(readEventLink(`#vigie=e:${k}`)).toBe(k);
+    expect(readEventLink(`#foo=1&vigie=e%3A${k}`)).toBe(k); // some apps escape the colon
+    for (const bad of ["", "#vigie=l:cour", "#vigie=e:", `#vigie=e:${k}0`, "#vigie=e:<script>", "#vigie=%"]) {
+      expect(readEventLink(bad)).toBeNull();
+    }
   });
   it("hash wins over storage, storage over defaults; a calendar jump isn't sticky", () => {
     const store = new Map<string, string>();

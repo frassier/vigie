@@ -199,3 +199,55 @@ async def test_broken_clip_poster_fails_once(hass, entry, media, hass_client):
     assert calls == 0  # not retried
     assert any("poster" in e["message"] or e["where"] == "cache" for e in rt.errors)
     assert os.listdir(media["sorted"]) == [CLIP_FS]  # nothing written next to recordings
+
+
+async def _clip(hass, entry, media):
+    put(media, CLIP_FS)
+    await setup(hass, entry)
+    cache = entry.runtime_data.cache
+    f = await entry.runtime_data.store.call("file_by_id", await fid(entry, CLIP_FS))
+    return cache, f, str(media["sorted"] / CLIP_FS)
+
+
+async def test_a_request_joins_the_background_job_for_the_same_poster(hass, entry, media):
+    """Both used to render into the same *.tmp: the loser failed (brand-new clips)."""
+    cache, f, path = await _clip(hass, entry, media)
+    runs = 0
+    real = cache._ffmpeg
+
+    async def slow(*a, **kw):
+        nonlocal runs
+        runs += 1
+        await asyncio.sleep(0.3)
+        await real(*a, **kw)
+
+    cache._ffmpeg = slow
+    bg = hass.async_create_task(cache._bg(f, "p960", lambda: cache._render_poster(f, path)))
+    await asyncio.sleep(0.1)
+    got = await cache._poster_base(f, path)
+    await bg
+    assert runs == 1
+    assert got and Path(got).is_file()
+    assert not cache._failed and not cache._inflight
+
+
+async def test_a_cancelled_job_frees_those_waiting_and_leaves_no_file(hass, entry, media):
+    cache, f, _ = await _clip(hass, entry, media)
+    out = os.path.join(cache.dirs["posters"], "x.jpg")
+    # an ffmpeg that never ends by itself: real-time test source
+    args = ["-re", "-f", "lavfi", "-i", "testsrc=duration=60", "-update", "1"]
+
+    async def make():
+        await cache._ffmpeg(args, out, fmt="image2")
+        return out
+
+    first = asyncio.ensure_future(cache._once((f["id"], "x"), make))
+    await asyncio.sleep(0.4)
+    waiting = asyncio.ensure_future(cache._once((f["id"], "x"), make))
+    await asyncio.sleep(0.05)
+    first.cancel()
+    assert await asyncio.wait_for(waiting, 3) is None
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    assert not os.path.exists(out + ".tmp") and not os.path.exists(out)
+    assert not cache._inflight and cache._idle.is_set()

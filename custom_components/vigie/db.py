@@ -580,6 +580,23 @@ class VigieDB:
         ).fetchone()
         return dict(r) if r else None
 
+    def unknown_names(self, names: list[str]) -> set[str]:
+        """Those never indexed before, in any state."""
+        q = ",".join("?" * len(names))
+        known = {r[0] for r in self.conn.execute(f"SELECT name FROM files WHERE name IN ({q})", names)}
+        return set(names) - known
+
+    def events_of_clips(self, names: list[str]) -> list[dict]:
+        q = ",".join("?" * len(names))
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT e.* FROM events e JOIN files f ON f.id = e.clip_id"
+                f" WHERE f.name IN ({q}) AND e.state='active' ORDER BY e.ts, e.id",
+                names,
+            )
+        ]
+
     def files_for_events(self, ids: list[int]) -> dict[int, list[dict]]:
         """event id -> its active files (clip first, then stills by time)."""
         out: dict[int, list[dict]] = {i: [] for i in ids}

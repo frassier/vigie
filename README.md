@@ -49,12 +49,36 @@ debug: false                    # debug overlay (also: tap a day heading 5 times
 ## Using it
 - **Tap an event** (phone) to play its clip. On a wide screen it opens in the right-hand pane.
 - **⋮ menu:** *Download video*, *Delete event*. Deleting moves the files to the trash and offers an Undo. Admins only.
-- **Tap a thumbnail** to play that picture's own video. A picture without a video opens full size.
+- **Tap a picture** to play its video. A picture opens full size only when the event has no video.
 - **One row per moment:** when several cameras record at the same moment, they share one row ("Garage, Entrée"), with buttons to switch between their clips.
 - **Filters:** on a phone, "Caméras" and "Détections" each open a list where you tick as many as you like. With two panes, chips filter by location and detection; right-click or long-press a chip to keep only that one.
 - **Calendar** (title bar): days show a dot sized by their number of events. Pick a day to start the feed there.
 - **Trash** (title bar, admins): restore or delete for good. It's emptied automatically after 30 days (configurable).
 - **Keyboard:** ↑/↓ or j/k move, Enter opens, Space plays/pauses, m mutes, f goes fullscreen, ←/→ seek 5 s, Home/End, t today, c calendar, Delete, d download, Esc closes.
+
+## Notifications that open the clip
+When a clip arrives, Vigie fires the Home Assistant event `vigie_new_clip`. Its `link` opens and plays that clip when added to your dashboard's address. For example, a phone notification when a person is seen:
+
+```yaml
+alias: Camera notification
+mode: queued
+triggers:
+  - trigger: event
+    event_type: vigie_new_clip
+conditions:
+  - condition: template
+    value_template: "{{ 'person' in trigger.event.data.types }}"
+actions:
+  - action: notify.mobile_app_your_phone            # your phone
+    data:
+      title: "{{ trigger.event.data.location_name }}"
+      message: "Person at {{ trigger.event.data.time }}"
+      data:
+        url: "/your-dashboard/your-view{{ trigger.event.data.link }}"          # iPhone
+        clickAction: "/your-dashboard/your-view{{ trigger.event.data.link }}"  # Android
+```
+
+The event carries `key`, `link`, `timestamp`, `time`, `camera`, `location`, `location_name` and `types` (`person`, `car`, `cat`, `package`, `visitor`, `motion`). It fires once per clip, so two cameras seeing the same person give two events. Clips more than an hour old, and those that arrived while Home Assistant was off, aren't announced. With *New-file detection* unavailable, new clips are found by the periodic check and aren't announced either.
 
 ## Integration options
 **Settings → Devices & services → Vigie → Configure**:

@@ -8,7 +8,15 @@ set -uo pipefail
 cd /work/e2e
 out=/tmp/e2e; rm -rf "$out"; mkdir -p "$out"
 fail=0
-until curl -fs -o /dev/null --max-time 2 http://ha:8123/manifest.json; do sleep 1; done # just restarted?
+# HA just restarted? It answers before Vigie is loaded, and a page opened then never gets the card.
+token=$(sed -n 's/^HA_TOKEN=//p' /work/dev/.env.test)
+for i in $(seq 60); do
+  curl -fs --max-time 2 http://ha:8123/ | grep -q vigie_static &&
+    curl -fs --max-time 2 -H "Authorization: Bearer $token" http://ha:8123/api/states/sensor.vigie_index |
+    grep -q '"phase": *"ready"' && break
+  [ "$i" = 60 ] && { echo "Vigie isn't ready in the dev HA" >&2; exit 1; }
+  sleep 1
+done
 
 run() { # run <name> <playwright args…>
   local name=$1; shift
@@ -19,7 +27,7 @@ run() { # run <name> <playwright args…>
   return $rc
 }
 
-READ=(chips screens keyboard player.spec playback filters rowclip states debug editor thumbs fresh)
+READ=(chips screens keyboard player.spec playback filters rowclip states debug editor thumbs link fresh)
 pids=()
 for p in chrome-desktop chrome-phone webkit-phone; do for n in 1 2; do
   run "read-$p-$n" "${READ[@]}" --project="$p" --shard="$n/2" & pids+=($!)

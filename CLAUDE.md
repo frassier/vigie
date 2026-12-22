@@ -172,13 +172,16 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - Trade-offs: the calendar counts server events, and the last row of a page can gain older members when the next page loads (its key then changes; it's off-screen).
   - Server-side groups (a `grp` column with local re-sweeps) were the alternative, kept for if those trade-offs bite.
 - 2026-12-15: **Filters: `filter_style` auto = chips on two panes, two dropdowns on one column** (user: scrolling chips is impractical on a phone). On two panes the chips wrap and all fit, and one click beats open-tick-close.
-- 2026-12-22: **A thumbnail tap plays that picture's video** (user). `clipForThumb` in `group.ts` finds it, never another camera's. In the detail pane, a still of the video already on screen still opens full size.
+- 2026-12-22: **A tap on a picture always plays a video, never opens the picture full size** (user, said twice). `clipForThumb` in `group.ts`: its own clip, else its camera's in the moment, else the moment's. The lightbox is only for rows without any clip.
+- 2026-12-22: **Notification links = HA event `vigie_new_clip` + `#vigie=e:<key>`.** Vigie doesn't know the dashboard's path, so the event carries only the hash. Scans never announce: a restart or a big copy would send a burst.
+- 2026-12-22: **Every cache job, background ones too, must be registered in `_inflight`**: two jobs for one image write the same `*.tmp`. A cancelled job kills its ffmpeg and frees its waiters.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
 Run these from the repo root on Windows:
 - **Containers:** `docker compose -f dev/compose.yaml up -d` (ha + devbox). The HA UI is at http://localhost:8124; log in with `HA_ADMIN_USER` / `HA_ADMIN_PASS` from `dev/.env.test`.
-- **Unit tests:** `docker compose -f dev/compose.yaml exec -w /work devbox uv run pytest -q -p no:warnings`
+- **Unit tests, lint, typecheck (about 25 s):** `docker compose -f dev/compose.yaml exec -w /work devbox bash tools/dev/unit_all.sh`. Tests that measure speed run alone at the end: add new ones to `timed` there.
+- **One pytest file:** `… exec -w /work devbox uv run pytest -q -p no:warnings tests/<file>`
 - **Benchmarks:** add `-e VIGIE_BENCH=1` and run `tests/bench -s`. They need the 50k set.
 - **Test data:** `… devbox uv run python tools/gen_testdata.py --count 50000 --clean` (or `--small`).
 - **e2e, all of it:** `… exec -w /work -e STEP=x.y devbox bash tools/dev/e2e_all.sh`. Read-only specs run side by side per browser; specs that change the feed, and timing specs, run alone. Add a new spec to a group there.

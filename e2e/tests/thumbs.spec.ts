@@ -48,3 +48,23 @@ test("a picture without a video opens full size", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(c.locator(".lightbox")).toHaveCount(0);
 });
+
+test("detail pane: a picture plays the video, it never opens full size", async ({ page }, info) => {
+  test.skip(!info.project.name.includes("desktop"), "two panes only");
+  await openSignedIn(page, "/dashboard-cameras/fil-actualite");
+  const c = card(page);
+  await expect(c.locator(".ev").first()).toBeVisible({ timeout: 20_000 });
+  const t = await c.evaluate((h: any) => {
+    const e = h.events.find((x: any) => x.has_clip && x.codec === "h264" && x.thumbs[0]?.kind === "still");
+    h.selected = e.key;
+    return e.key as string;
+  });
+  const player = c.locator(".detail vigie-player");
+  const video = player.locator("video");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.5);
+  await player.evaluate((p: any) => p.pause());
+  await c.locator(".detail .stills button.thumb").first().click();
+  await expect.poll(() => player.evaluate((p: any) => p.isPlaying), { timeout: 10_000 }).toBe(true);
+  expect(await c.evaluate((h: any) => h.selected)).toBe(t);
+  await expect(c.locator(".lightbox")).toHaveCount(0);
+});

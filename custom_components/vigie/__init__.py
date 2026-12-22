@@ -7,7 +7,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from datetime import timedelta, tzinfo
+from datetime import datetime, timedelta, tzinfo
 
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
@@ -33,6 +33,7 @@ from .const import (
     CONF_TRASH_DIR,
     DEFAULT_OPTIONS,
     DOMAIN,
+    EVENT_NEW_CLIP,
     OPT_BACKGROUND_JOBS,
     OPT_CACHE_CAP_GB,
     OPT_DEFAULT_CLIP_S,
@@ -46,6 +47,7 @@ from .const import (
 )
 from .db import Changes
 from .indexer import Indexer, Progress
+from .names import types_from_mask
 from .store import Store
 from .trash import Trash
 
@@ -195,8 +197,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
         elif throttle["handle"] is None:
             throttle["handle"] = async_call_later(hass, PROGRESS_THROTTLE, _send_progress)
 
+    @callback
+    def on_new_clips(rows: list[dict]) -> None:
+        for r in rows:
+            hass.bus.async_fire(
+                EVENT_NEW_CLIP,
+                {
+                    "key": r["key"],
+                    # append to the dashboard's path: opens and plays this clip (card, SPEC §6.4)
+                    "link": f"#vigie=e:{r['key']}",
+                    "timestamp": r["ts"],
+                    "time": datetime.fromtimestamp(r["ts"], tz).strftime("%H:%M"),
+                    "camera": r["camera"],
+                    "location": r["location"],
+                    "location_name": settings.locations.get(r["location"], r["location"]),
+                    "types": types_from_mask(r["types"]),
+                },
+            )
+
     indexer = Indexer(
-        hass, store, settings.media_dir, tz, settings.cameras, on_changes, on_progress
+        hass,
+        store,
+        settings.media_dir,
+        tz,
+        settings.cameras,
+        on_changes,
+        on_progress,
+        on_new_clips,
     )
     runtime = VigieRuntime(settings=settings, tz=tz, store=store, indexer=indexer)
     entry.runtime_data = runtime

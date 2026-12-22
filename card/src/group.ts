@@ -17,13 +17,13 @@ export function clipMember(ev: VgEvent, picked?: string): VgEvent {
   return m.find((x) => x.key === picked && x.has_clip) ?? m.find((x) => x.has_clip) ?? m[0];
 }
 
-/** The clip a thumbnail stands for: its own event's. A picture without a clip takes the clip its
- *  camera recorded in the same moment, never another camera's. None: there's only the picture. */
+/** The clip a thumbnail plays: its own event's, else its camera's in the same moment, else the
+ *  moment's. None: the whole row has no video, there's only the picture. */
 export function clipForThumb(ev: VgEvent, th: Thumb): VgEvent | undefined {
   const m = membersOf(ev);
   const own = m.find((x) => x.thumbs.some((y) => y.id === th.id && y.kind === th.kind));
-  if (!own || own.has_clip) return own;
-  return m.find((x) => x.has_clip && x.camera === own.camera);
+  if (own?.has_clip) return own;
+  return m.find((x) => x.has_clip && x.camera === own?.camera) ?? m.find((x) => x.has_clip);
 }
 
 /**

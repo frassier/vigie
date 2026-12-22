@@ -36,6 +36,16 @@ export function writeHash(hash: string, f: Filters): string {
   return rest.length ? `#${rest.join("&")}` : "";
 }
 
+/** A link to one event, from a notification: `#vigie=e:<key>` -> its key. */
+export function readEventLink(hash: string): string | null {
+  const m = /(?:^#|&)vigie=([^&]*)/.exec(hash);
+  try {
+    return /^e:([0-9a-f]{16})$/.exec(decodeURIComponent(m?.[1] ?? ""))?.[1] ?? null;
+  } catch {
+    return null; // malformed escape
+  }
+}
+
 export function storageKey(path: string): string {
   return `vigie.filters.${path}`;
 }

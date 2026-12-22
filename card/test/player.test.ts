@@ -71,6 +71,16 @@ describe("vigie-player", () => {
     p.remove();
   });
 
+  it("offers the play button when the device refuses to start by itself", async () => {
+    const { p, video } = await mount();
+    video.play = vi.fn(async () => { throw new DOMException("tap first", "NotAllowedError"); });
+    await p.play();
+    await p.updateComplete;
+    expect(p.shadowRoot!.querySelector(".play")).not.toBeNull();
+    expect(p.shadowRoot!.querySelector(".spin")).toBeNull(); // no endless spinner
+    p.remove();
+  });
+
   it("unloads when removed from the page", async () => {
     const { p, video } = await mount();
     await p.play();

@@ -46,6 +46,10 @@ export class Api {
     return this.call<EventsPage>({ type: "vigie/events", keys });
   }
 
+  event(key: string) {
+    return this.call<VgEvent>({ type: "vigie/event", key });
+  }
+
   days(from: string, to: string, f: Filters) {
     return this.call<{ days: Record<string, number>; first_day: string | null; last_day: string | null }>(
       { type: "vigie/days", from, to, ...filterArgs(f) });

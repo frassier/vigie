@@ -7,7 +7,7 @@ import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { CROP_ICON, I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./calendar";
-import { encodeFilters, loadFilters, saveFilters, writeHash } from "./filters";
+import { encodeFilters, loadFilters, readEventLink, saveFilters, writeHash } from "./filters";
 import { clipForThumb, clipMember, groupEvents, membersOf } from "./group";
 import "./player";
 import type { VigiePlayer } from "./player";
@@ -27,7 +27,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.3.1";
+const VERSION = "0.4.0";
 
 const EDITOR = {
   fr: {
@@ -70,6 +70,8 @@ const SKELETON_DELAY = 150;
 const BULK_MIN_GAP = 5000; // ms between soft refreshes caused by "bulk" change notices
 const THUMB_W = 320;
 
+/** The address changed while the card is on screen ("location-changed": HA's own navigation). */
+const LOCATION_EVENTS = ["location-changed", "popstate", "hashchange"];
 type LoadState = "init" | "loading" | "ready" | "error";
 
 export class VigieCard extends LitElement {
@@ -567,11 +569,13 @@ export class VigieCard extends LitElement {
       if (w !== this.width) this.width = w;
     });
     this.ro.observe(this);
+    for (const e of LOCATION_EVENTS) window.addEventListener(e, this.onLocation);
     if (this.hass && !this.started) void this.start();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    for (const e of LOCATION_EVENTS) window.removeEventListener(e, this.onLocation);
     this.ro?.disconnect();
     this.feedRO?.disconnect();
     this.rowRO?.disconnect();
@@ -633,13 +637,75 @@ export class VigieCard extends LitElement {
     conn?.addEventListener?.("disconnected", () => { this.connLost = true; });
     conn?.addEventListener?.("ready", () => { if (this.connLost) { this.connLost = false; void this.reload(); } });
     if (this.config.debug) this.setDebug(true);
+    this.homePath = window.location.pathname;
+    const link = readEventLink(window.location.hash);
     const df = this.config.default_filters ?? {};
     this.filters = loadFilters({
-      hash: window.location.hash, storage: window.localStorage, path: this.storePath,
+      hash: link ? "" : window.location.hash, storage: window.localStorage, path: this.storePath,
       syncUrl: this.config.sync_url !== false,
       defaults: { locations: [...(df.locations ?? [])], types: [...(df.types ?? [])] },
     });
-    await this.reload();
+    if (link) await this.openLink(link);
+    else await this.reload();
+  }
+
+  // ------------------------------------------------------------------ links to one event
+  private homePath = "";
+  private linkSeq = 0;
+
+  /** A notification tapped while the dashboard is already open only changes the address. */
+  private onLocation = () => {
+    // on its way to another page: that page's own card handles the link
+    if (!this.started || window.location.pathname !== this.homePath) return;
+    const key = readEventLink(window.location.hash);
+    if (key) void this.openLink(key);
+  };
+
+  private rowOf(key: string) {
+    return this.events.find((r) => membersOf(r).some((m) => m.key === key));
+  }
+
+  /** Open and play one event, wherever it is in the feed (`#vigie=e:<key>`, SPEC §6.4). */
+  private async openLink(key: string) {
+    const seq = ++this.linkSeq;
+    // one shot: reloading the page must not open it again
+    const rest = writeHash(window.location.hash, { locations: [], types: [] });
+    history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${rest}`);
+    this.menu = this.confirm = this.dd = this.lightbox = undefined;
+    this.calOpen = false;
+    this.view = "feed";
+    let ev: VgEvent;
+    try {
+      ev = await this.api.event(key);
+    } catch (err) {
+      this.diag.error("link", err);
+      if (this.load !== "ready") await this.reload();
+      if (this.load === "ready") {
+        this.showToast(this.t((err as { code?: string })?.code === "not_found" ? "link.gone" : errorKey(err)));
+      }
+      return;
+    }
+    if (!this.rowOf(key)) {
+      // hidden by a filter, or further down: show everything, from that day (not saved as a choice)
+      this.filters = { locations: [], types: [], ...(ev.day === todayIn(this.tz) ? {} : { day_to: ev.day }) };
+      await this.reload();
+      for (let i = 0; i < 60 && seq === this.linkSeq && this.load === "ready" && !this.rowOf(key)
+           && this.hasMore && this.raw[this.raw.length - 1]?.ts >= ev.ts; i++) {
+        if (this.loadingMore) await new Promise((r) => window.setTimeout(r, 50));
+        else await this.loadMore();
+      }
+    }
+    // the layout (one or two panes) is known once the card has been measured
+    for (let i = 0; i < 20 && !this.width; i++) await new Promise((r) => window.setTimeout(r, 50));
+    await this.updateComplete;
+    const row = this.rowOf(key);
+    if (seq !== this.linkSeq || !row) return;
+    const at = this.feedModel().index.get(row.key);
+    if (at !== undefined) this.scrollToIndex(at);
+    this.updateRange();
+    const own = membersOf(row).find((m) => m.key === key)!;
+    if (own.has_clip) await this.openClip(row, own);
+    else if (own.thumbs.length) this.openThumb(row, own.thumbs[0]);
   }
 
   /** Load the first page. `soft`: a background refresh that keeps the list on screen and the
@@ -972,15 +1038,20 @@ export class VigieCard extends LitElement {
     this.expanded = this.expanded === ev.key ? undefined : ev.key;
   }
 
-  /** A tap on a thumbnail opens its row and plays that picture's own video (user, 2026-12-22).
-   *  Without a video, the picture opens full size. */
-  private async openThumb(row: VgEvent, th: Thumb) {
-    this.selected = row.key;
+  /** A tap on a picture plays its video, in the feed and in the detail pane (user, 2026-12-22:
+   *  never the picture full size). Only a row without any video shows the picture itself. */
+  private openThumb(row: VgEvent, th: Thumb) {
     const clip = clipForThumb(row, th);
-    if (!clip) {
-      this.lightbox = { key: row.key, i: row.thumbs.indexOf(th) };
+    if (clip) {
+      void this.openClip(row, clip);
       return;
     }
+    this.selected = row.key;
+    this.lightbox = { key: row.key, i: row.thumbs.indexOf(th) };
+  }
+
+  private async openClip(row: VgEvent, clip: VgEvent) {
+    this.selected = row.key;
     this.clipPick = new Map(this.clipPick).set(row.key, clip.key);
     if (!this.split && this.expanded !== row.key) {
       this.expandedH = 0;
@@ -995,8 +1066,8 @@ export class VigieCard extends LitElement {
     await this.updateComplete;
     const p = this.player();
     await p?.updateComplete; // its own reset for a new clip runs first
-    if (p?.ev.key !== clip.key) return; // another thumbnail was tapped meanwhile
-    void p.play();
+    if (p?.ev.key !== clip.key) return; // another one was opened meanwhile
+    void p.restart();
     if (!this.split) this.showWholeRow(row.key);
   }
 
@@ -1459,7 +1530,7 @@ export class VigieCard extends LitElement {
     return html`<div class="thumbs ${scroll ? "scroll" : ""}" tabindex=${scroll ? 0 : nothing}
         role=${scroll ? "group" : nothing} aria-label=${scroll ? this.t("thumbs.label", { n: ev.thumbs.length }) : nothing}
         >${ev.thumbs.map((th) => html`<button class="thumb" tabindex="-1" aria-label=${this.thumbLabel(ev, th)}
-          @click=${() => void this.openThumb(ev, th)}>
+          @click=${() => this.openThumb(ev, th)}>
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
           @error=${(e: Event) => this.onThumbError(e, ev.key)} />${this.renderCropStatus(th)}</button>`)}</div>`;
   }
@@ -1518,7 +1589,7 @@ export class VigieCard extends LitElement {
       </div>
       ${ev.thumbs.length > (ev.thumbs[0]?.kind === "poster" ? 1 : 0)
         ? html`<div class="stills">${ev.thumbs.map((th, i) => th.kind !== "still" ? nothing : html`
-            <button class="thumb" aria-label="${i + 1} / ${ev.thumbs.length}" @click=${() => this.openStill(ev, th, i)}>
+            <button class="thumb" aria-label="${this.thumbLabel(ev, th)} (${i + 1} / ${ev.thumbs.length})" @click=${() => this.openThumb(ev, th)}>
               <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="120" height="120" /></button>`)}</div>`
         : nothing}
       <div class="buttons">
@@ -1526,14 +1597,6 @@ export class VigieCard extends LitElement {
         ${this.canDelete() ? html`<button class="btn danger" @click=${() => this.askDelete(ev.key)}>${icon(I.delete, 20)}${t("delete")}</button>` : nothing}
       </div>
     </section>`;
-  }
-
-  /** Detail pane: a picture from another camera of the moment switches to its video; one from the
-   *  video already on screen opens full size. */
-  private openStill(ev: VgEvent, th: Thumb, i: number) {
-    const clip = clipForThumb(ev, th);
-    if (clip && clip.key !== this.clipOf(ev).key) void this.openThumb(ev, th);
-    else this.lightbox = { key: ev.key, i };
   }
 
   private renderLightbox() {

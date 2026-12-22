@@ -357,7 +357,7 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
 - **Right:** a sticky detail pane:
   - a large player (aspect ratio from the clip)
   - title, time, location and type chips
-  - all stills at 120 px (click → view large, ←/→ to step; a still from another camera of the moment switches to that camera's video)
+  - all stills at 120 px (click → plays its video, like in the feed)
   - Download and Delete buttons
 - **Selection:** the selected row is highlighted with `#161A22` and a 3 px accent bar. Selecting an event loads it in the right pane; autoplay is muted.
 
@@ -365,10 +365,18 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
 - **One video at a time.**
   - Opening an event pauses and unloads any other player: `removeAttribute('src')` + `load()`.
   - Each player uses `preload="none"` until the user presses play, then `muted`, `playsinline`.
-- **Thumbnail tap** (user, 2026-12-22): opens the row (or selects it, on two panes) and plays the clip that picture belongs to.
-  - In a moment, that's the picture's own event. A still-only event uses its camera's clip in the same moment, never another camera's. With no clip, the picture opens in the lightbox.
+- **Picture tap** (user, 2026-12-22: play the video, never the picture full size): opens the row (or selects it, on two panes) and plays the picture's clip from the start. Same in the detail pane.
+  - In a moment, that's the picture's own event. A still-only event uses its camera's clip in the same moment, else the moment's first clip. Only a row with no clip at all opens the picture in the lightbox.
   - The feed scrolls just enough to show the whole open row.
   - Thumbnails aren't Tab stops: the chevron and the camera buttons reach the same videos.
+- **Link to one event** (user, 2026-12-22): `#vigie=e:<key>` on the dashboard's address opens and plays that event.
+  - It's handled when the card starts, and on `location-changed`, `popstate` and `hashchange` while it's on screen.
+  - The link is removed from the address at once, so a reload doesn't open it again.
+  - If the event isn't in the loaded rows, the filters are cleared for this visit (the saved ones stay), and the feed loads from the event's day until it's found.
+  - Unknown or deleted event: the toast "Cet enregistrement n'est plus disponible", and the normal feed.
+- **`vigie_new_clip`** is the HA event behind those links, fired once per clip that arrives live.
+  - Data: `key`, `link`, `timestamp`, `time`, `camera`, `location`, `location_name`, `types`.
+  - Not fired for stills, names already indexed, clips older than 1 h, or files found by a scan.
 - **HEVC check.** Before attaching an HEVC clip, the card probes:
   - `canPlayType` for both `hvc1.1.6.L150.90` and `hev1.1.6.L150.90`
   - then `mediaCapabilities.decodingInfo` at the clip's size.
@@ -556,7 +564,7 @@ Each line is checked by an automated test or script whose results are logged in 
 - Merge clips from the same camera within N s into one event (an ordered playlist in the player).
 - Favorites (a star, a filter, and exemption from purge).
 - Live view: a button that switches the player to the camera entity's stream (`ha-camera-stream`), mapped to cameras in options.
-- Deep links: `#vigie=e:<key>` opens and expands an event; a notification action URL helper (service `vigie.event_url`).
+- Deep links: built in 0.4.0 (§6.4), with the `vigie_new_clip` event instead of a service.
 - Multi-select delete.
 
 **Built in M4 (4.6, 0.2.0):** source 3 below, a bundled YOLOX-Tiny run by numpy in a separate low-priority process. It's on by default, since nothing needs installing; details are in CLAUDE.md's decision log.

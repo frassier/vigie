@@ -222,6 +222,8 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
     - P7 and P2 show no regression.
     - Screenshots compared with Netatmo refs 01–03.
     - If a local model is used: CPU per still measured (≤ 1 s on the user's server is the target) and the loop stall stays under P4.
+- [x] **4.6d Notification links, picture taps, preview race (user, 2026-12-22), built as 0.4.0.** SPEC §6.4 "Link to one event", "Picture tap".
+  - Tests: `link.spec.ts` (filtered out and far down; page already open; clip gone), `thumbs.spec.ts` (detail pane), `test_watcher.py` (announced once; not by a scan), `test_cache.py` (one job per poster; a cancelled job frees its waiters).
 - [x] **4.6c Tap a thumbnail to play its video (user, 2026-12-22), built as 0.3.1.** SPEC §6.4 "Thumbnail tap". Tests: `thumbs.spec.ts`, `live.spec.ts` (each camera's picture plays its own clip), `group.test.ts`, `player.test.ts` (a late link never plays).
 - [x] **4.6b User feedback on 0.2.0 (2026-12-15), built as 0.3.0.**
   - **Crops:** they fill the square with the subject, like ref 02 (`CROP_REV` 3), and a person beats an animal.
@@ -236,5 +238,5 @@ Each UI step ends with screenshots at 390×844 and 1440×900 in `docs/screens/<s
 - [ ] ⏸ **Polish milestone: stop.**
 
 ## Later (spec §10; not scheduled)
-- [ ] v2: merge close clips · favorites · live view · deep links from notifications · multi-select delete
+- [ ] v2: merge close clips · favorites · live view · multi-select delete
 - [ ] v3: natural-language search · statistics · retention and archive rules (smart crops: done in 4.6)

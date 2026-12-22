@@ -6,13 +6,14 @@ import asyncio
 import os
 import shutil
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import async_capture_events, async_fire_time_changed
 
-from custom_components.vigie.const import OPT_WATCH_MODE
+from custom_components.vigie.const import EVENT_NEW_CLIP, OPT_WATCH_MODE
+from custom_components.vigie.db import event_key
 
 from .conftest import put, sample_clip, setup
 
@@ -143,3 +144,42 @@ async def test_polling_mode(hass, entry, media, tmp_path, entry_options):
     while NAME in await known(entry):
         assert time.monotonic() - t < 10
         await asyncio.sleep(0.1)
+
+
+def _named(entry, ago_s: int, tail: str) -> str:
+    at = datetime.now(entry.runtime_data.tz) - timedelta(seconds=ago_s)
+    return f"Garage_00_{at:%Y%m%d%H%M%S}_{tail}"
+
+
+async def test_a_new_clip_is_announced_once_with_its_link(hass, entry, media):
+    await setup(hass, entry)
+    seen = async_capture_events(hass, EVENT_NEW_CLIP)
+    ix = entry.runtime_data.indexer
+    clip = _named(entry, 30, "cour_person_car.mp4")
+    old = _named(entry, 3 * 3600, "cour_person.mp4")  # an old clip copied in: not news
+    still = _named(entry, 600, "cour_person.jpg")  # a picture alone: no video to open
+    put(media, clip, old, still)
+    await ix._index_names({clip, old, still})
+    await hass.async_block_till_done()
+    assert len(seen) == 1
+    d = seen[0].data
+    key = event_key(clip)
+    assert d["key"] == key and d["link"] == f"#vigie=e:{key}"
+    assert d["location"] == "cour" and d["location_name"] == "Cour" and d["camera"] == "Garage"
+    assert d["types"] == ["person", "car"] and len(d["time"]) == 5
+    await ix._index_names({clip})  # rewritten or touched: still the same clip
+    await hass.async_block_till_done()
+    assert len(seen) == 1
+
+
+async def test_clips_found_by_a_scan_are_not_announced(hass, entry, media):
+    await setup(hass, entry)
+    seen = async_capture_events(hass, EVENT_NEW_CLIP)
+    ix = entry.runtime_data.indexer
+    await ix.async_stop()  # as if Home Assistant had been off when it arrived
+    clip = _named(entry, 60, "cour_person.mp4")
+    put(media, clip)
+    await ix.async_full_scan()
+    await hass.async_block_till_done()
+    assert clip in await known(entry)
+    assert seen == []
