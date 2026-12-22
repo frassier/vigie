@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+- **New: tap a thumbnail to play its video.** The row opens and the video starts, muted. In a row with several cameras, each picture opens its own camera's video.
+  - A picture that has no video opens full size.
+  - With two panes, the video plays on the right. There, tapping a picture from the video already on screen still enlarges it.
+- Fixed: with two panes, enlarging a picture in a row with several cameras could show a different one.
+- Fixed: a recording that arrived in the split second while the timeline was loading only showed up at the next refresh.
+- Fixed: switching quickly between two videos could play the first one under the second one's name.
+
 ## 0.3.0
 - **New: one row per moment, across cameras.** When several cameras record within the same moment (30 s, or the first clip's length if longer), the feed shows one row: "Personne • 15:09 • Garage, Entrée", with every camera's images. When the row is open, buttons switch between the cameras' clips. Deleting the row sends every camera's recording of that moment to the trash; "Annuler" brings them all back.
 - **New: two filter lists on a phone.** Instead of a row of chips to scroll, "Caméras" and "Détections" each open a list where you tick as many as you like ("Toutes" clears it). With two panes, where every chip fits, the chips stay. The card editor's "Filtres" option picks either one everywhere.

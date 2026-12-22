@@ -172,6 +172,7 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - Trade-offs: the calendar counts server events, and the last row of a page can gain older members when the next page loads (its key then changes; it's off-screen).
   - Server-side groups (a `grp` column with local re-sweeps) were the alternative, kept for if those trade-offs bite.
 - 2026-12-15: **Filters: `filter_style` auto = chips on two panes, two dropdowns on one column** (user: scrolling chips is impractical on a phone). On two panes the chips wrap and all fit, and one click beats open-tick-close.
+- 2026-12-22: **A thumbnail tap plays that picture's video** (user). `clipForThumb` in `group.ts` finds it, never another camera's. In the detail pane, a still of the video already on screen still opens full size.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
@@ -180,7 +181,8 @@ Run these from the repo root on Windows:
 - **Unit tests:** `docker compose -f dev/compose.yaml exec -w /work devbox uv run pytest -q -p no:warnings`
 - **Benchmarks:** add `-e VIGIE_BENCH=1` and run `tests/bench -s`. They need the 50k set.
 - **Test data:** `… devbox uv run python tools/gen_testdata.py --count 50000 --clean` (or `--small`).
-- **e2e:** `… exec -w /work/e2e devbox npx playwright test`. The projects are chrome-desktop, chrome-phone and webkit-phone.
+- **e2e, all of it:** `… exec -w /work -e STEP=x.y devbox bash tools/dev/e2e_all.sh`. Read-only specs run side by side per browser; specs that change the feed, and timing specs, run alone. Add a new spec to a group there.
+- **e2e, one spec:** `… exec -w /work/e2e devbox npx playwright test <name>`. The projects are chrome-desktop, chrome-phone and webkit-phone.
 - **Commit:** `… exec -w /work devbox bash tools/dev/commit.sh "message"`. It refuses if `.env` files or the HA config would be committed.
 - **After changing integration code:** `docker compose -f dev/compose.yaml restart ha`.
 - **PowerShell quoting:** it mangles nested quotes in `bash -c "…"`, so put anything complex in a script under `tools/dev/`.
@@ -195,7 +197,7 @@ Run these from the repo root on Windows:
 - **Published 2026-12-14:** https://github.com/frassier/vigie (public).
   - Release v0.1.0 is out, and CI is green: hacs, hassfest and tests.
   - The first CI run found an unload race in the indexer, now fixed.
-  - Pushing needs `gh auth login` in devbox (device code, approved by the user). Log it out afterwards, as was done.
+  - Pushing uses a deploy key for this repo only (2026-12-22, user: no more login each time): `tools/dev/github_key.sh`, stored in the Docker volume `github_key`. No `gh` login. **Each release still needs the user's explicit yes.** CI status is public: `api.github.com/repos/frassier/vigie/actions/runs`.
   - Local commits made after the push aren't on GitHub yet.
 - **Waiting on the user:**
   1. Install on the server: `INSTALL.yours.md` from step 3 (Marketplace custom repo).

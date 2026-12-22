@@ -131,6 +131,7 @@ export class VigiePlayer extends LitElement {
       this.unload();
       this.url = undefined;
       this.retried = false;
+      this.resumeAt = 0;
       this.phase = "idle";
       this.scheduleAutoplay();
     }
@@ -141,11 +142,19 @@ export class VigiePlayer extends LitElement {
   }
 
   // ------------------------------------------------------------------ actions
+  /** The clip changed, or the player left the page, while we were waiting. */
+  private stale(key: string) {
+    return this.ev.key !== key || !this.isConnected;
+  }
+
   async play() {
+    window.clearTimeout(this.autoplayTimer);
+    const key = this.ev.key;
     if (VigiePlayer.active && VigiePlayer.active !== this) VigiePlayer.active.unload();
     VigiePlayer.active = this;
     this.log("play");
     if (this.ev.codec === "hevc" && !(await hevcSupported(this.diag))) {
+      if (this.stale(key)) return;
       this.phase = "unsupported";
       this.log("unsupported", this.diag.hevc ?? "");
       return;
@@ -153,9 +162,10 @@ export class VigiePlayer extends LitElement {
     try {
       if (!this.url || this.exp - Date.now() / 1000 < RESIGN_BEFORE) await this.sign();
     } catch (err) {
-      this.fail("player.error", err);
+      if (!this.stale(key)) this.fail("player.error", err);
       return;
     }
+    if (this.stale(key)) return;
     const v = this.video;
     if (v.getAttribute("src") !== this.url) {
       v.src = this.url!;
@@ -240,7 +250,9 @@ export class VigiePlayer extends LitElement {
 
   // ------------------------------------------------------------------ internals
   private async sign() {
-    const r = await this.api.sign(this.ev.key, "clip");
+    const key = this.ev.key;
+    const r = await this.api.sign(key, "clip");
+    if (this.stale(key)) return; // a late link must never play under another clip's name
     this.url = r.url;
     this.exp = r.expires_at;
   }
@@ -277,8 +289,10 @@ export class VigiePlayer extends LitElement {
       // failed logins in HA's IP ban)
       this.retried = true;
       this.resumeAt = v.currentTime || 0;
+      const key = this.ev.key;
       try {
         await this.sign();
+        if (this.stale(key)) return;
         v.src = this.url!;
         this.startLoadTimer();
         await v.play().catch(() => undefined);

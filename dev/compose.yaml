@@ -50,6 +50,7 @@ services:
       - card_node_modules:/work/card/node_modules
       - e2e_node_modules:/work/e2e/node_modules
       - playwright:/ms-playwright
+      - github_key:/root/.ssh                                # deploy key for this one repo (tools/dev/github_key.sh)
     working_dir: /work
     command: ["sleep", "infinity"]
 
@@ -62,3 +63,4 @@ volumes:
   card_node_modules:
   e2e_node_modules:
   playwright:
+  github_key:

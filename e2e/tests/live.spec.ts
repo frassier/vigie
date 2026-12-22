@@ -1,37 +1,10 @@
 /** Live updates (ROADMAP 2.7): a file delivered like the pipeline does shows up in the open card. */
 import { expect, test } from "@playwright/test";
-import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readdirSync, renameSync, unlinkSync } from "node:fs";
 import { card, openSignedIn } from "./helpers/auth";
-
-const POOL = "/media/.vigie-testpool";
-const SORTED = "/media/reolink/sorted";
-const STAGING = "/media/reolink/e2e-staging";
-const key = (n: string) => createHash("sha1").update(n).digest("hex").slice(0, 16);
-
-function parisStamp(offsetS = 0): string {
-  const p = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
-    minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(Date.now() + offsetS * 1000));
-  const g = (t: string) => p.find((x) => x.type === t)!.value;
-  return `${g("year")}${g("month")}${g("day")}${g("hour")}${g("minute")}${g("second")}`;
-}
-
-/** Deliver like the pipeline: copy elsewhere on the same volume, then an atomic rename. */
-function deliver(name: string) {
-  mkdirSync(STAGING, { recursive: true });
-  const src = readdirSync(POOL).find((f) => f.startsWith("cour-day-") && f.endsWith("-h264-fs.mp4"))!;
-  copyFileSync(`${POOL}/${src}`, `${STAGING}/${name}`);
-  const t = Date.now();
-  renameSync(`${STAGING}/${name}`, `${SORTED}/${name}`);
-  return t;
-}
+import { deliver, key, parisStamp, takeBack } from "./helpers/deliver";
 
 const created: string[] = [];
-test.afterAll(() => {
-  for (const n of created) try { unlinkSync(`${SORTED}/${n}`); } catch { /* already gone */ }
-});
+test.afterAll(() => takeBack(created));
 
 test.beforeEach(({}, info) => test.skip(!info.project.name.includes("chrome-phone"), "one browser is enough: server-side behaviour"));
 
@@ -98,4 +71,16 @@ test("events that start together on several cameras are one row", async ({ page 
   const playing = await c.locator(".ev.expanded vigie-player").evaluate((p: any) => p.ev.key);
   expect([key(a), key(b)]).toContain(playing);
   await c.screenshot({ path: `/work/docs/screens/${process.env.STEP ?? "latest"}/chrome-phone-moment.png` });
+  // close it, then tap each picture: its own camera's video opens and plays (user, 2026-12-22)
+  await row.locator("button.chev").click();
+  await expect(c.locator(".ev.expanded")).toHaveCount(0);
+  const order: string[] = await c.evaluate((h: any, ks: string[]) =>
+    h.events.find((e: any) => ks.includes(e.key)).members.map((m: any) => m.key), [key(a), key(b)]);
+  for (const i of [1, 0]) {
+    await row.locator(".thumbs button.thumb").nth(i).click();
+    const player = c.locator(".ev.expanded vigie-player");
+    await expect.poll(() => player.evaluate((p: any) => [p.ev.key, p.isPlaying].join()), { timeout: 10_000 })
+      .toBe(`${order[i]},true`);
+    await expect(sw.nth(i)).toHaveAttribute("aria-pressed", "true");
+  }
 });

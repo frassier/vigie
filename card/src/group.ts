@@ -1,6 +1,6 @@
 // One moment seen by several cameras is one row (user, 2026-12-15): the server keeps one event
 // per camera clip; the card folds events that start together into a "moment".
-import { TYPE_KEYS, type TypeKey, type VgEvent } from "./types";
+import { TYPE_KEYS, type Thumb, type TypeKey, type VgEvent } from "./types";
 
 /** Seconds after a moment starts during which other events join it (or the first clip's length,
  *  if longer). */
@@ -15,6 +15,15 @@ export function membersOf(ev: VgEvent): VgEvent[] {
 export function clipMember(ev: VgEvent, picked?: string): VgEvent {
   const m = membersOf(ev);
   return m.find((x) => x.key === picked && x.has_clip) ?? m.find((x) => x.has_clip) ?? m[0];
+}
+
+/** The clip a thumbnail stands for: its own event's. A picture without a clip takes the clip its
+ *  camera recorded in the same moment, never another camera's. None: there's only the picture. */
+export function clipForThumb(ev: VgEvent, th: Thumb): VgEvent | undefined {
+  const m = membersOf(ev);
+  const own = m.find((x) => x.thumbs.some((y) => y.id === th.id && y.kind === th.kind));
+  if (!own || own.has_clip) return own;
+  return m.find((x) => x.has_clip && x.camera === own.camera);
 }
 
 /**

@@ -59,6 +59,24 @@ describe("Lovelace API", () => {
     expect(reloads.length).toBe(2);
     vi.useRealTimers();
   });
+  it("keeps a recording that lands while the list is loading", async () => {
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card" });
+    const ev = (key: string, ts: number) => ({ key, ts, day: "2026-12-22", time: "", camera: "a", location: "a",
+      types: [], thumbs: [], flags: [], thumbs_exp: 0, has_clip: true, duration: 5 });
+    let push: (m: unknown) => void = () => undefined;
+    let answer: (p: unknown) => void = () => undefined;
+    c.api = {
+      config: async () => ({ locations: [], types: [], index: {} }),
+      events: () => new Promise((r) => { answer = r; }),
+      subscribe: async (_f: unknown, cb: typeof push) => { push = cb; return async () => undefined; },
+    };
+    const loading = c.reload();
+    push({ kind: "added", event: ev("late", 2000) }); // after the server built the list
+    answer({ events: [ev("old", 1000)], next_cursor: null, has_more: false });
+    await loading;
+    expect(c.raw.map((e: any) => e.key)).toEqual(["late", "old"]);
+  });
   it("hides the title by default and puts the calendar into the filter bar", async () => {
     const c = make() as any;
     c.setConfig({ type: "custom:vigie-card" });

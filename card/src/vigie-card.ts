@@ -8,8 +8,9 @@ import { errorKey, pickLang, translator, type Lang } from "./i18n";
 import { CROP_ICON, I, TYPE_ICON, icon, namedIcon } from "./icons";
 import "./calendar";
 import { encodeFilters, loadFilters, saveFilters, writeHash } from "./filters";
-import { clipMember, groupEvents, membersOf } from "./group";
+import { clipForThumb, clipMember, groupEvents, membersOf } from "./group";
 import "./player";
+import type { VigiePlayer } from "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
 import { styles, tokens } from "./styles";
@@ -26,7 +27,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 
 const EDITOR = {
   fr: {
@@ -272,8 +273,7 @@ export class VigieCard extends LitElement {
     e.stopPropagation();
   }
 
-  private player(): (HTMLElement & { toggle(): void; toggleMute(): void; fullscreen(): Promise<void>;
-                                    play(): Promise<void>; focusPlayer(): void; isPlaying: boolean }) | null {
+  private player(): VigiePlayer | null {
     const sel = this.split ? ".detail vigie-player" : `.ev.expanded vigie-player`;
     return this.renderRoot.querySelector(sel);
   }
@@ -656,6 +656,11 @@ export class VigieCard extends LitElement {
       this.expanded = undefined;
     }
     this.pending = 0;
+    // Listen before asking for the list: a recording that lands in between would be in neither.
+    // What arrives early waits for the list (applying a change twice is harmless).
+    const early: SubMessage[] = [];
+    this.early = early;
+    void this.resubscribe(gen);
     try {
       const [sc, page] = await Promise.all([this.sc ? Promise.resolve(this.sc) : this.api.config(),
                                             this.api.events(this.filters, this.pageSize)]);
@@ -667,7 +672,8 @@ export class VigieCard extends LitElement {
       this.hasMore = page.has_more;
       this.load = "ready";
       this.diag.mark("first_page");
-      void this.resubscribe();
+      this.early = undefined;
+      for (const m of early) this.onPush(m);
     } catch (err) {
       if (gen !== this.gen) return;
       const e = err as { code?: string };
@@ -697,12 +703,20 @@ export class VigieCard extends LitElement {
     }
   }
 
-  private async resubscribe() {
+  private early?: SubMessage[];
+
+  private async resubscribe(gen: number) {
     const old = this.unsub;
     this.unsub = undefined;
     void old?.().catch(() => undefined);
     try {
-      this.unsub = await this.api.subscribe(this.filters, (m) => this.onPush(m));
+      const unsub = await this.api.subscribe(this.filters, (m) => {
+        if (gen !== this.gen) return; // a newer list (other filters) has its own subscription
+        if (this.early) this.early.push(m);
+        else this.onPush(m);
+      });
+      if (gen === this.gen) this.unsub = unsub;
+      else void unsub().catch(() => undefined);
     } catch (err) {
       this.diag.error("subscribe", err);
     }
@@ -956,6 +970,50 @@ export class VigieCard extends LitElement {
     }
     this.expandedH = 0;
     this.expanded = this.expanded === ev.key ? undefined : ev.key;
+  }
+
+  /** A tap on a thumbnail opens its row and plays that picture's own video (user, 2026-12-22).
+   *  Without a video, the picture opens full size. */
+  private async openThumb(row: VgEvent, th: Thumb) {
+    this.selected = row.key;
+    const clip = clipForThumb(row, th);
+    if (!clip) {
+      this.lightbox = { key: row.key, i: row.thumbs.indexOf(th) };
+      return;
+    }
+    this.clipPick = new Map(this.clipPick).set(row.key, clip.key);
+    if (!this.split && this.expanded !== row.key) {
+      this.expandedH = 0;
+      this.expanded = row.key;
+      // an open row above just closed: this one moved up, maybe out of the rendered window
+      const top = this.rowTop(row.key);
+      if (this.feed && top !== undefined && top < this.feed.scrollTop) {
+        this.feed.scrollTop = top;
+        this.updateRange();
+      }
+    }
+    await this.updateComplete;
+    const p = this.player();
+    await p?.updateComplete; // its own reset for a new clip runs first
+    if (p?.ev.key !== clip.key) return; // another thumbnail was tapped meanwhile
+    void p.play();
+    if (!this.split) this.showWholeRow(row.key);
+  }
+
+  private rowTop(key: string): number | undefined {
+    const { index, offsets } = this.feedModel();
+    const i = index.get(key);
+    return i === undefined ? undefined : offsets[i];
+  }
+
+  /** Scroll just enough to see the whole open row; if it's taller than the feed, its top. */
+  private showWholeRow(key: string) {
+    const feed = this.feed;
+    const top = this.rowTop(key);
+    const el = this.renderRoot.querySelector<HTMLElement>(`.slot[data-key="${key}"] > .ev`);
+    if (!feed || !el || top === undefined) return;
+    const need = Math.min(top, top + el.offsetHeight - this.viewH);
+    if (need > feed.scrollTop) feed.scrollTop = need;
   }
 
   // ------------------------------------------------------------------ filters (SPEC §6.4)
@@ -1400,9 +1458,18 @@ export class VigieCard extends LitElement {
     const scroll = ev.thumbs.length > 3;
     return html`<div class="thumbs ${scroll ? "scroll" : ""}" tabindex=${scroll ? 0 : nothing}
         role=${scroll ? "group" : nothing} aria-label=${scroll ? this.t("thumbs.label", { n: ev.thumbs.length }) : nothing}
-        >${ev.thumbs.map((th) => html`<div class="thumb">
+        >${ev.thumbs.map((th) => html`<button class="thumb" tabindex="-1" aria-label=${this.thumbLabel(ev, th)}
+          @click=${() => void this.openThumb(ev, th)}>
         <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="82" height="82"
-          @error=${(e: Event) => this.onThumbError(e, ev.key)} />${this.renderCropStatus(th)}</div>`)}</div>`;
+          @error=${(e: Event) => this.onThumbError(e, ev.key)} />${this.renderCropStatus(th)}</button>`)}</div>`;
+  }
+
+  /** Not a Tab stop (a busy day would have hundreds): with the keyboard, the chevron and the camera
+   *  buttons reach the same videos. */
+  private thumbLabel(ev: VgEvent, th: Thumb) {
+    const clip = clipForThumb(ev, th);
+    const of = clip ?? ev;
+    return this.t(clip ? "thumbs.play" : "thumbs.open", { place: this.locName(of.location), time: of.time });
   }
 
   /** Smart-crop status badge: hourglass = not analysed yet, frame = cropped on the subject,
@@ -1450,8 +1517,8 @@ export class VigieCard extends LitElement {
         </div>
       </div>
       ${ev.thumbs.length > (ev.thumbs[0]?.kind === "poster" ? 1 : 0)
-        ? html`<div class="stills">${ev.thumbs.filter((th) => th.kind === "still").map((th, i) => html`
-            <button class="thumb" aria-label="${i + 1} / ${ev.thumbs.length}" @click=${() => { this.lightbox = { key: ev.key, i }; }}>
+        ? html`<div class="stills">${ev.thumbs.map((th, i) => th.kind !== "still" ? nothing : html`
+            <button class="thumb" aria-label="${i + 1} / ${ev.thumbs.length}" @click=${() => this.openStill(ev, th, i)}>
               <img src=${this.thumbSrc(th.src)} alt="" loading="lazy" decoding="async" width="120" height="120" /></button>`)}</div>`
         : nothing}
       <div class="buttons">
@@ -1459,6 +1526,14 @@ export class VigieCard extends LitElement {
         ${this.canDelete() ? html`<button class="btn danger" @click=${() => this.askDelete(ev.key)}>${icon(I.delete, 20)}${t("delete")}</button>` : nothing}
       </div>
     </section>`;
+  }
+
+  /** Detail pane: a picture from another camera of the moment switches to its video; one from the
+   *  video already on screen opens full size. */
+  private openStill(ev: VgEvent, th: Thumb, i: number) {
+    const clip = clipForThumb(ev, th);
+    if (clip && clip.key !== this.clipOf(ev).key) void this.openThumb(ev, th);
+    else this.lightbox = { key: ev.key, i };
   }
 
   private renderLightbox() {

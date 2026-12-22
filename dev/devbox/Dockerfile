@@ -24,4 +24,13 @@ RUN git config --system --add safe.directory /work \
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
+# Real Google Chrome for the e2e tests (Playwright's Chromium has no H.264)
+RUN curl -fsSLo /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+ && apt-get update && apt-get install -y --no-install-recommends /tmp/chrome.deb openssh-client \
+ && rm -rf /tmp/chrome.deb /var/lib/apt/lists/*
+
+# GitHub's published host key (https://api.github.com/meta), pinned: pushes go over SSH
+RUN echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" \
+    >> /etc/ssh/ssh_known_hosts
+
 WORKDIR /work

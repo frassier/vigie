@@ -49,6 +49,7 @@ debug: false                    # debug overlay (also: tap a day heading 5 times
 ## Using it
 - **Tap an event** (phone) to play its clip. On a wide screen it opens in the right-hand pane.
 - **⋮ menu:** *Download video*, *Delete event*. Deleting moves the files to the trash and offers an Undo. Admins only.
+- **Tap a thumbnail** to play that picture's own video. A picture without a video opens full size.
 - **One row per moment:** when several cameras record at the same moment, they share one row ("Garage, Entrée"), with buttons to switch between their clips.
 - **Filters:** on a phone, "Caméras" and "Détections" each open a list where you tick as many as you like. With two panes, chips filter by location and detection; right-click or long-press a chip to keep only that one.
 - **Calendar** (title bar): days show a dot sized by their number of events. Pick a day to start the feed there.

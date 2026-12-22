@@ -357,7 +357,7 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
 - **Right:** a sticky detail pane:
   - a large player (aspect ratio from the clip)
   - title, time, location and type chips
-  - all stills at 120 px (click → view large, ←/→ to step)
+  - all stills at 120 px (click → view large, ←/→ to step; a still from another camera of the moment switches to that camera's video)
   - Download and Delete buttons
 - **Selection:** the selected row is highlighted with `#161A22` and a 3 px accent bar. Selecting an event loads it in the right pane; autoplay is muted.
 
@@ -365,6 +365,10 @@ In the HA theme, every color maps to a CSS variable (`--vigie-bg`, `--vigie-text
 - **One video at a time.**
   - Opening an event pauses and unloads any other player: `removeAttribute('src')` + `load()`.
   - Each player uses `preload="none"` until the user presses play, then `muted`, `playsinline`.
+- **Thumbnail tap** (user, 2026-12-22): opens the row (or selects it, on two panes) and plays the clip that picture belongs to.
+  - In a moment, that's the picture's own event. A still-only event uses its camera's clip in the same moment, never another camera's. With no clip, the picture opens in the lightbox.
+  - The feed scrolls just enough to show the whole open row.
+  - Thumbnails aren't Tab stops: the chevron and the camera buttons reach the same videos.
 - **HEVC check.** Before attaching an HEVC clip, the card probes:
   - `canPlayType` for both `hvc1.1.6.L150.90` and `hev1.1.6.L150.90`
   - then `mediaCapabilities.decodingInfo` at the clip's size.

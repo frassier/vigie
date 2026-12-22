@@ -1,26 +1,26 @@
-/** ⋮ menu, download, delete + undo, Corbeille (ROADMAP 2.5). Uses the dev test data. */
+/** ⋮ menu, download, delete + undo, Corbeille (ROADMAP 2.5). Each test delivers its own clip. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { card, openSignedIn } from "./helpers/auth";
+import { deliver, key, parisStamp, takeBack } from "./helpers/deliver";
 
-const manifest = JSON.parse(readFileSync("/media/.vigie-testpool/manifest.json", "utf8"));
-const key = (n: string) => createHash("sha1").update(n).digest("hex").slice(0, 16);
-const PROTECTED = new Set(manifest.odd_cases.filter((c: any) => c.expect.long).map((c: any) => key(c.name)));
 const STEP = process.env.STEP ?? "latest";
 
 test.beforeEach(({}, info) => test.skip(info.project.name.includes("desktop"), "phone layout"));
 test.describe.configure({ mode: "serial" }); // they change the same data
 
-async function pickEvent(c: Locator): Promise<string> {
-  await expect(c.locator(".ev").first()).toBeVisible({ timeout: 20_000 });
-  const keys = await c.locator(".ev[data-key]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key!));
-  // an ordinary event that has a clip (a chevron), never the long clips the player tests use
-  for (const k of keys) {
-    if (PROTECTED.has(k)) continue;
-    if (await c.locator(`.ev[data-key="${k}"] button.chev`).count()) return k;
-  }
-  throw new Error("no suitable event");
+const created: string[] = [];
+test.afterAll(() => takeBack(created));
+
+/** Each test brings its own clip: deleting shared test data for good ran the first screen dry. */
+async function ownEvent(c: Locator, project: string): Promise<string> {
+  // minutes apart, so no two of them (nor the other browser's) share a moment
+  const ago = 300 + created.length * 120 + (project.startsWith("webkit") ? 1200 : 0);
+  const name = `Garage_00_${parisStamp(-ago)}_cour_person.mp4`;
+  created.push(name);
+  deliver(name);
+  await expect(c.locator(`.ev[data-key="${key(name)}"] button.chev`)).toBeVisible({ timeout: 20_000 });
+  return key(name);
 }
 
 async function openMenu(c: Locator, k: string) {
@@ -40,7 +40,7 @@ async function deleteViaMenu(page: Page, c: Locator, k: string) {
 test("menu screenshot (ref 05), download", async ({ page }, info) => {
   await openSignedIn(page, "/dashboard-cameras/fil-actualite");
   const c = card(page);
-  const k = await pickEvent(c);
+  const k = await ownEvent(c, info.project.name);
   await openMenu(c, k);
   await expect(c.locator(".menu button")).toHaveText([/Télécharger la vidéo/, /Supprimer l'événement/]);
   mkdirSync(`/work/docs/screens/${STEP}`, { recursive: true });
@@ -55,7 +55,7 @@ test("menu screenshot (ref 05), download", async ({ page }, info) => {
 test("delete, undo; delete, restore from the Corbeille; delete forever", async ({ page }, info) => {
   await openSignedIn(page, "/dashboard-cameras/fil-actualite");
   const c = card(page);
-  const k = await pickEvent(c);
+  const k = await ownEvent(c, info.project.name);
   // delete + undo from the toast
   await deleteViaMenu(page, c, k);
   await c.locator(".toast button").click();
@@ -80,10 +80,10 @@ test("delete, undo; delete, restore from the Corbeille; delete forever", async (
   await expect(c.locator(`vigie-trash .row[data-key="${k}"]`)).toHaveCount(0);
 });
 
-test("a viewer can download but not delete", async ({ page }) => {
+test("a viewer can download but not delete", async ({ page }, info) => {
   await openSignedIn(page, "/dashboard-cameras/fil-actualite", "viewer");
   const c = card(page);
-  const k = await pickEvent(c);
+  const k = await ownEvent(c, info.project.name);
   await openMenu(c, k);
   // the viewer's profile language may differ: check structure, not words
   await expect(c.locator(".menu button")).toHaveCount(1);

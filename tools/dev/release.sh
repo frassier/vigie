@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publish a new version: checks versions match, public check, tag vX.Y.Z, push main + the tag.
-# Run inside devbox after `gh auth login` (the user approves the device code), then `gh auth logout`.
+# Run inside devbox, after the user's yes to publish this version. Pushes use the repo's deploy key
+# (tools/dev/github_key.sh): no login.
 # Never moves an existing tag.
 set -euo pipefail
 cd /work

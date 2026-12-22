@@ -54,6 +54,23 @@ describe("vigie-player", () => {
     b.p.remove();
   });
 
+  it("a link that arrives after the clip changed never plays", async () => {
+    const { p, video } = await mount();
+    const answers: Record<string, (v: unknown) => void> = {};
+    p.api = { sign: (key: string) => new Promise((r) => { answers[key] = r; }) } as never;
+    const link = (k: string) => ({ url: `/api/vigie/clip/${k}`, expires_at: Date.now() / 1000 + 3600 });
+    const first = p.play();
+    p.ev = { ...ev, key: "k2" };
+    await p.updateComplete;
+    const second = p.play();
+    answers.k2(link("k2"));
+    await second;
+    answers.k1(link("k1")); // the slow one, last
+    await first;
+    expect(video.getAttribute("src")).toBe("/api/vigie/clip/k2");
+    p.remove();
+  });
+
   it("unloads when removed from the page", async () => {
     const { p, video } = await mount();
     await p.play();
