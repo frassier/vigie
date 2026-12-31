@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -30,4 +31,36 @@ export async function wsCall<T = unknown>(token: string, msg: Record<string, unk
       }
     };
   });
+}
+
+/** Change Vigie's options in the dev HA through the real options form (null clears a picker). */
+export async function setOptions(patch: Record<string, unknown>) {
+  const headers = { Authorization: `Bearer ${env().HA_TOKEN}`, "Content-Type": "application/json" };
+  const api = async (path: string, body?: unknown) => {
+    const r = await fetch(`${HA_URL}/api/config/config_entries/${path}`,
+      { headers, method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+    return r.json();
+  };
+  const [entry] = await api("entry?domain=vigie");
+  const form = await api("options/flow", { handler: entry.entry_id });
+  const data: Record<string, unknown> = {};
+  for (const f of form.data_schema) {
+    const v = f.name in patch ? patch[f.name] : f.default ?? f.description?.suggested_value;
+    if (v !== null && v !== undefined) data[f.name] = v;
+  }
+  const res = await api(`options/flow/${form.flow_id}`, data);
+  if (res.type !== "create_entry") throw new Error(JSON.stringify(res.errors));
+  await expect.poll(async () => { // reloaded with the new options
+    const r = await fetch(`${HA_URL}/api/states/sensor.vigie_index`, { headers });
+    return r.ok ? (await r.json()).attributes.phase : "";
+  }, { timeout: 30_000 }).toBe("ready");
+}
+
+export async function callService(service: string, data: Record<string, unknown>) {
+  const r = await fetch(`${HA_URL}/api/services/${service}`, {
+    method: "POST", headers: { Authorization: `Bearer ${env().HA_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!r.ok) throw new Error(`${service}: ${r.status}`);
 }

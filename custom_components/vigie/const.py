@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "vigie"
-VERSION: Final = "0.4.0"
+VERSION: Final = "0.5.0"
 
 # config entry data
 CONF_MEDIA_DIR: Final = "media_dir"
@@ -23,6 +23,9 @@ OPT_RECONCILE_MIN: Final = "reconcile_min"
 OPT_DEFAULT_CLIP_S: Final = "default_clip_s"
 OPT_WATCH_MODE: Final = "watch_mode"  # inotify | polling
 OPT_SMART_CROP: Final = "smart_crop"  # crop small thumbnails around the detected subject
+OPT_ALARMS: Final = "alarm_entities"  # alarm panels whose changes are shown in the timeline
+OPT_AI_ENTITY: Final = "ai_entity"  # AI Task entity that describes new events ("" = off)
+OPT_AI_DAILY: Final = "ai_daily_limit"
 
 DEFAULT_MEDIA_DIR: Final = "/media/reolink/sorted"
 DEFAULT_TRASH_DIR: Final = "/media/reolink/trash"
@@ -48,6 +51,9 @@ DEFAULT_OPTIONS: Final = {
     OPT_DEFAULT_CLIP_S: 60,
     OPT_WATCH_MODE: "inotify",
     OPT_SMART_CROP: True,
+    OPT_ALARMS: [],
+    OPT_AI_ENTITY: "",
+    OPT_AI_DAILY: 150,
 }
 
 LOCATION_ICONS: Final = {
@@ -69,6 +75,7 @@ TYPE_ICONS: Final = {
 
 SIGNAL_CHANGES: Final = "vigie_changes_{}"  # .format(entry_id)
 SIGNAL_PROGRESS: Final = "vigie_progress_{}"
+SIGNAL_ALARM: Final = "vigie_alarm_{}"
 
 # Home Assistant event, one per clip that has just arrived: for notification automations
 EVENT_NEW_CLIP: Final = "vigie_new_clip"

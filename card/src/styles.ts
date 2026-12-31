@@ -17,6 +17,8 @@ export const tokens = css`
     --vg-package: #f0a050; --vg-package-bg: #40291a;
     --vg-visitor: #b794f6; --vg-visitor-bg: #2e2545;
     --vg-motion: #a0aec0; --vg-motion-bg: #262b34;
+    --vg-armed: #6fd08c; --vg-armed-bg: #1a3626;
+    --vg-triggered: #ff7a70; --vg-triggered-bg: #4a1f1f;
   }
   :host(.theme-netatmo) {
     --vg-bg: #0b0d12;
@@ -57,6 +59,8 @@ export const tokens = css`
     --vg-package: #a8551a; --vg-package-bg: rgba(240, 160, 80, 0.2);
     --vg-visitor: #6b44b8; --vg-visitor-bg: rgba(183, 148, 246, 0.2);
     --vg-motion: #556070; --vg-motion-bg: rgba(160, 174, 192, 0.22);
+    --vg-armed: #1c7a3c; --vg-armed-bg: rgba(111, 208, 140, 0.22);
+    --vg-triggered: #b3261e; --vg-triggered-bg: rgba(255, 122, 112, 0.22);
   }
 `;
 
@@ -186,6 +190,8 @@ export const styles = css`
         outline: none; contain: layout style; }
   .ev:not(.expanded) { height: 162px; }
   .ev.bare:not(.expanded) { height: 66px; }
+  .ev.hasdesc:not(.expanded) { height: 208px; } /* + H_DESC (window.ts) */
+  .ev.bare.hasdesc:not(.expanded) { height: 112px; }
   .dayhead { height: 72px; contain: layout paint style; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ev.expanded, .ev.selected { background: var(--vg-surface); }
   .ev.menuopen { background: var(--vg-raised); }
@@ -223,6 +229,9 @@ export const styles = css`
   .t-package { --b-bg: var(--vg-package-bg); --b-fg: var(--vg-package); --chip-bg: var(--vg-package-bg); --chip-fg: var(--vg-package); }
   .t-visitor { --b-bg: var(--vg-visitor-bg); --b-fg: var(--vg-visitor); --chip-bg: var(--vg-visitor-bg); --chip-fg: var(--vg-visitor); }
   .t-motion { --b-bg: var(--vg-motion-bg); --b-fg: var(--vg-motion); --chip-bg: var(--vg-motion-bg); --chip-fg: var(--vg-motion); }
+  .t-alarm, .a-armed { --b-bg: var(--vg-armed-bg); --b-fg: var(--vg-armed); --chip-bg: var(--vg-armed-bg); --chip-fg: var(--vg-armed); }
+  .a-disarmed { --b-bg: var(--vg-motion-bg); --b-fg: var(--vg-motion); }
+  .a-triggered { --b-bg: var(--vg-triggered-bg); --b-fg: var(--vg-triggered); }
   .chip[aria-pressed="false"] .i { color: var(--chip-fg, inherit); }
 
   .head { display: flex; align-items: flex-start; padding-left: var(--vg-text-x); min-height: 48px; }
@@ -231,6 +240,13 @@ export const styles = css`
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .esub { font-size: 15px; line-height: 20px; color: var(--vg-muted); margin-top: 3px;
           font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alarm .titles { cursor: default; }
+  .alarm.a-triggered .etitle { color: var(--vg-triggered); }
+  /* the AI's sentence: two lines on a closed row (fixed height), all of it when open */
+  .desc { margin: 6px var(--vg-gutter) 0 var(--vg-text-x); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .desc .i { display: inline-block; width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; color: var(--vg-muted); }
+  .ev:not(.expanded) .desc { height: 40px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .detail .desc { margin: 14px 0 0; font-size: 16px; line-height: 23px; max-width: 70ch; }
   .actions { display: flex; margin-top: -10px; margin-right: 2px; }
   .actions .iconbtn { color: var(--vg-text); }
   .actions .iconbtn .i { width: 24px; height: 24px; }

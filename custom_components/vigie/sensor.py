@@ -80,6 +80,9 @@ class IndexSensor(VigieEntity, SensorEntity):
             "detect_ms_avg": rt.cache.stats.get("detect_ms_avg")
             if rt.cache and rt.cache.smart
             else None,
+            # AI descriptions (None when no AI entity is picked)
+            "ai_described_today": rt.describer.today if rt.describer else None,
+            "ai_last_error": rt.describer.last_error if rt.describer else None,
             "last_full_scan": _iso(p.last_full_scan),
             "last_reconcile": _iso(p.last_reconcile),
             "last_error": p.last_error,

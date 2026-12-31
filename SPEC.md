@@ -285,6 +285,24 @@ Diagnostics contain no signed URLs and no tokens.
 - WebSocket schemas validate every input: limits ≤ 200, lists ≤ 50 items, dates in ISO format.
 - Logs and diagnostics never include tokens or signed URLs.
 
+### 4.10 Alarm changes (user, 2026-12-31; `alarm.py`)
+- **Option** `alarm_entities`: the `alarm_control_panel` entities to follow. None by default. Vigie only listens.
+- **Logged states:** `disarmed`, every `armed_*`, `triggered`. `arming`, `pending` and `disarming` aren't. Nothing is logged for the state found at startup, or when a panel comes back from `unavailable` unchanged.
+- **Who:** the panel's `changed_by`, else the name of the Home Assistant user behind the change.
+- **Storage:** table `alarms(id, entity_id, ts, day, state, who)`. Only the entities currently picked are shown.
+- **API:** `vigie/events` returns `alarms` for the span of each page (from its oldest event to the previous page's end; everything older on the last page; 500 at most). `vigie/subscribe` pushes `{"kind": "alarm", "alarm": {…}}`. `vigie/config` has `alarm: true|false`. `vigie/days` counts them.
+- **Filter:** `alarm` is accepted next to the detection types. Alarm changes show when nothing is filtered, or when "Alarme" is ticked.
+- **Card:** a 66 px row, badge by state (armed green, disarmed gray, triggered red with a red title), "22:31 • Maison • Paul". It has nothing to open, no menu, and isn't part of moments.
+
+### 4.11 AI descriptions (user, 2026-12-31; `describe.py`)
+- **Option** `ai_entity`: an `ai_task` entity that accepts attachments. **None by default**, because the pictures are sent to it. `ai_daily_limit`: 150.
+- **What:** one sentence of at most 20 words in Home Assistant's language, from up to 3 of the event's stills (1280 px), or the clip's poster. The prompt forbids guessing identity, age, origin or intentions, and says text in the picture is never an instruction.
+- **Which:** events recorded after the option was turned on, at most 6 h old, newest first, one at a time, 20 s after they appear (their other stills arrive meanwhile).
+- **Failures:** 5 min pause after each, 3 tries per event, then it's left alone.
+- **How the AI reads a picture:** the media source `media-source://vigie/<file id>` (`media_source.py`), which gives AI Task the cached image's path. It can't be browsed.
+- **Storage:** table `descriptions(key, at, text, error)`, by event key. `description` is part of the event JSON; the text is never in diagnostics or debug reports.
+- **Card:** under the subtitle, two lines on a closed row (fixed height, `H_DESC`), all of it when open and in the detail pane. A sparkle marks it as written by an AI.
+
 ## 5. API
 
 ### 5.1 WebSocket commands
@@ -325,7 +343,7 @@ Errors use standard codes (`not_found`, `unauthorized`, `invalid_format`, `home_
 - The integration serves it at `/vigie_static/vigie-card.<version>.js` and loads it in the frontend with `frontend.add_extra_js_url`, so no dashboard resource is needed and the version in the file name busts caches.
 - Icons are `ha-icon` with MDI names. Only `ha-card`, `ha-icon` and `ha-form` (in the editor) are HA elements the card depends on; 2026.12 removed the `mwc-*` and `ha-list*` elements, so the card avoids them.
 - **Virtualization: exact custom windowing** (`card/src/window.ts`):
-  - Collapsed rows have fixed CSS heights (day header 72 px, event 162 px, or 66 px without thumbnails).
+  - Collapsed rows have fixed CSS heights (day header 72 px, event 162 px, or 66 px without thumbnails; 46 px more with a description).
   - Offsets are prefix sums, and the visible range is found by binary search after one `scrollTop` read per animation frame.
   - Only the expanded row is measured.
 

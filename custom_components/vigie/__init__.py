@@ -24,6 +24,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .alarm import AlarmLog
 from .cache import MediaCache
 from .const import (
     CONF_CACHE_DIR,
@@ -34,6 +35,9 @@ from .const import (
     DEFAULT_OPTIONS,
     DOMAIN,
     EVENT_NEW_CLIP,
+    OPT_AI_DAILY,
+    OPT_AI_ENTITY,
+    OPT_ALARMS,
     OPT_BACKGROUND_JOBS,
     OPT_CACHE_CAP_GB,
     OPT_DEFAULT_CLIP_S,
@@ -42,10 +46,12 @@ from .const import (
     OPT_RETENTION_DAYS,
     OPT_SMART_CROP,
     OPT_WATCH_MODE,
+    SIGNAL_ALARM,
     SIGNAL_CHANGES,
     SIGNAL_PROGRESS,
 )
 from .db import Changes
+from .describe import Describer
 from .indexer import Indexer, Progress
 from .names import types_from_mask
 from .store import Store
@@ -73,6 +79,9 @@ class Settings:
     default_clip_s: int
     watch_mode: str
     smart_crop: bool
+    alarm_entities: tuple[str, ...]
+    ai_entity: str
+    ai_daily_limit: int
 
     @classmethod
     def from_entry(cls, entry: ConfigEntry) -> Settings:
@@ -92,6 +101,9 @@ class Settings:
             default_clip_s=int(o[OPT_DEFAULT_CLIP_S]),
             watch_mode=str(o[OPT_WATCH_MODE]),
             smart_crop=bool(o[OPT_SMART_CROP]),
+            alarm_entities=tuple(o[OPT_ALARMS]),
+            ai_entity=str(o[OPT_AI_ENTITY] or ""),
+            ai_daily_limit=int(o[OPT_AI_DAILY]),
         )
 
 
@@ -103,6 +115,8 @@ class VigieRuntime:
     indexer: Indexer
     cache: MediaCache | None = None
     trash: Trash | None = None
+    alarm: AlarmLog | None = None  # None: no alarm panel picked
+    describer: Describer | None = None  # None: no AI entity picked
     watch_mode: str = "none"
     errors: list[dict] = field(default_factory=list)  # last 20, for diagnostics
 
@@ -261,8 +275,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
     async def _daily_purge(_now) -> None:
         await trash.async_auto_purge()
         await store.call("detect_prune")
+        await store.call("descriptions_prune")
 
     entry.async_on_unload(async_track_time_change(hass, _daily_purge, hour=3, minute=30, second=0))
+
+    if settings.alarm_entities:
+
+        @callback
+        def on_alarm(row: dict) -> None:
+            async_dispatcher_send(hass, SIGNAL_ALARM.format(entry.entry_id), alarm.present(row))
+
+        alarm = AlarmLog(hass, store, list(settings.alarm_entities), tz, on_alarm)
+        runtime.alarm = alarm
+        entry.async_on_unload(alarm.async_start())
+
+    if settings.ai_entity:
+        await store.call("describe_since")  # from now on, not the recordings already there
+        runtime.describer = Describer(
+            hass,
+            store,
+            settings.ai_entity,
+            settings.ai_daily_limit,
+            settings.locations,
+            tz,
+            on_changes,
+            runtime.record_error,
+        )
+    else:
+        await store.call("describe_off")
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -301,6 +341,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
                 cache.wake()
 
         entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_cache))
+
+    if settings.background_jobs and cache.enabled and (describer := runtime.describer):
+        entry.async_create_background_task(hass, describer.async_run(), "vigie AI descriptions")
+
+        @callback
+        def _wake_describer(ch: Changes) -> None:
+            if ch.added:
+                describer.wake()
+
+        entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_describer))
 
     async def _reconcile(_now) -> None:
         await indexer.async_full_scan()

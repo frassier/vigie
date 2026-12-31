@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+- **New: your alarm in the timeline.** Pick your alarm panel in Vigie's options. Each time it's armed, disarmed or triggered, a row shows it with the time and, when Home Assistant knows it, who did it.
+  - "Alarme" joins the detection filters. Alarm rows are hidden while you filter by camera or by another detection.
+  - Entries start when you turn it on. Vigie never controls the alarm.
+- **New: AI descriptions.** Pick an AI Task service in Vigie's options, and each new event gets one sentence about what its pictures show, marked with a sparkle.
+  - It's off until you pick a service. The pictures of new events go to that service: with a cloud one, they leave your home.
+  - Recordings from before you turned it on are never sent. There's a daily limit (150 by default).
+
 ## 0.4.0
 - **New: notifications that open the right video.** Vigie announces each new clip in Home Assistant with the event `vigie_new_clip`, which carries a link. Put that link in your notification: tapping it opens the timeline and plays that clip, even if your filters hide it. The README has an automation to copy.
 - Changed: tapping a picture always plays its video, in the right-hand pane too. A picture opens full size only when the event has no video at all.

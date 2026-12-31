@@ -1,0 +1,10 @@
+{
+  "domain": "vigie_fake_ai",
+  "name": "Fake AI for the Vigie tests",
+  "codeowners": [],
+  "dependencies": ["ai_task"],
+  "documentation": "https://github.com/frassier/vigie",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "1.0.0"
+}

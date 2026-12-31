@@ -9,6 +9,10 @@ license = "MIT"
 dev = [
   "pytest-homeassistant==2026.12.2",
   "watchdog==6.0.0",  # what lscr.io/linuxserver/homeassistant:2026.12.2 ships
+  # what Home Assistant's AI Task service imports (test_describe.py); versions from its manifest
+  "gazetteer-matcher==1.1.0",
+  "hassil==3.13.1",
+  "home-assistant-intents==2026.12.1",
   "ruff",
   "onnx>=1.23.2",
   "onnxruntime>=1.32.0",

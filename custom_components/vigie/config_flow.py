@@ -16,6 +16,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -38,6 +40,9 @@ from .const import (
     DEFAULT_OPTIONS,
     DEFAULT_TRASH_DIR,
     DOMAIN,
+    OPT_AI_DAILY,
+    OPT_AI_ENTITY,
+    OPT_ALARMS,
     OPT_BACKGROUND_JOBS,
     OPT_CACHE_CAP_GB,
     OPT_DEFAULT_CLIP_S,
@@ -52,6 +57,7 @@ from .const import (
 
 _KEY_RE = re.compile(r"^[a-z0-9_]{1,32}$")
 _MULTILINE = TextSelector(TextSelectorConfig(multiline=True))
+_AI_ATTACHMENTS = 2  # AITaskEntityFeature.SUPPORT_ATTACHMENTS
 
 
 def _check_folders(hass: HomeAssistant, media: str, trash: str, cache: str) -> dict[str, str]:
@@ -233,6 +239,13 @@ class VigieOptionsFlow(OptionsFlowWithReload):
             locs, err2 = _validate_locations(user_input.pop(CONF_LOCATIONS), list(cams.values()))
             if err2:
                 errors[CONF_LOCATIONS] = err2
+            # a cleared picker is absent from the answer
+            user_input.setdefault(OPT_ALARMS, [])
+            user_input.setdefault(OPT_AI_ENTITY, "")
+            if ai := user_input[OPT_AI_ENTITY]:
+                st = self.hass.states.get(ai)
+                if st and not int(st.attributes.get("supported_features", 0)) & _AI_ATTACHMENTS:
+                    errors[OPT_AI_ENTITY] = "ai_no_pictures"
             if not errors:
                 self.hass.config_entries.async_update_entry(
                     entry, data={**entry.data, **folders, CONF_CAMERAS: cams, CONF_LOCATIONS: locs}
@@ -243,6 +256,7 @@ class VigieOptionsFlow(OptionsFlowWithReload):
                     OPT_CACHE_CAP_GB,
                     OPT_RECONCILE_MIN,
                     OPT_DEFAULT_CLIP_S,
+                    OPT_AI_DAILY,
                 ):
                     user_input[k] = int(user_input[k])
                 return self.async_create_entry(data=user_input)
@@ -258,6 +272,17 @@ class VigieOptionsFlow(OptionsFlowWithReload):
                 vol.Required(
                     CONF_LOCATIONS, default=format_mapping(entry.data[CONF_LOCATIONS])
                 ): _MULTILINE,
+                vol.Optional(
+                    OPT_ALARMS, description={"suggested_value": opts[OPT_ALARMS]}
+                ): EntitySelector(
+                    EntitySelectorConfig(domain="alarm_control_panel", multiple=True)
+                ),
+                vol.Optional(
+                    OPT_AI_ENTITY, description={"suggested_value": opts[OPT_AI_ENTITY] or None}
+                ): EntitySelector(EntitySelectorConfig(domain="ai_task")),
+                vol.Required(OPT_AI_DAILY, default=opts[OPT_AI_DAILY]): NumberSelector(
+                    NumberSelectorConfig(min=1, max=2000, step=1, mode=NumberSelectorMode.BOX)
+                ),
                 vol.Required(OPT_RETENTION_DAYS, default=opts[OPT_RETENTION_DAYS]): NumberSelector(
                     NumberSelectorConfig(
                         min=0,

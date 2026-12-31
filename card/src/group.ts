@@ -70,5 +70,6 @@ function merge(m: VgEvent[]): VgEvent {
     thumbs: m.flatMap((e) => e.thumbs),
     thumbs_exp: Math.min(...m.map((e) => e.thumbs_exp)),
     flags: [...new Set(m.flatMap((e) => e.flags))],
+    description: m.find((e) => e.description)?.description,
   };
 }

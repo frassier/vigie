@@ -22,3 +22,15 @@ http:
   # Realistic: the user may run with IP bans on. The card must never retry signed URLs in a loop.
   ip_ban_enabled: true
   login_attempts_threshold: 100
+
+# Alarm changes in the timeline, and AI descriptions without a real AI (SPEC §4.10, §4.11)
+alarm_control_panel:
+  - platform: manual
+    name: Maison
+    unique_id: vigie_dev_alarm
+    code_arm_required: false
+    arming_time: 0
+    delay_time: 0
+    trigger_time: 60
+
+vigie_fake_ai:

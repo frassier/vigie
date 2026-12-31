@@ -131,7 +131,7 @@ async def test_options_flow_updates_and_reloads(hass, entry, media):
     await setup(hass, entry)
     r = await hass.config_entries.options.async_init(entry.entry_id)
     assert r["step_id"] == "init"
-    defaults = {k.schema: k.default() for k in r["data_schema"].schema if hasattr(k, "default")}
+    defaults = {k.schema: k.default() for k in r["data_schema"].schema if callable(getattr(k, "default", None))}
     r = await hass.config_entries.options.async_configure(r["flow_id"], {
         **defaults, OPT_RETENTION_DAYS: 7, OPT_WATCH_MODE: "polling",
         CONF_CAMERAS: "Garage = cour\nNouvelle = jardin", CONF_LOCATIONS: "cour = Cour",
@@ -148,7 +148,7 @@ async def test_options_flow_updates_and_reloads(hass, entry, media):
 async def test_options_flow_errors(hass, entry, media):
     await setup(hass, entry)
     r = await hass.config_entries.options.async_init(entry.entry_id)
-    defaults = {k.schema: k.default() for k in r["data_schema"].schema if hasattr(k, "default")}
+    defaults = {k.schema: k.default() for k in r["data_schema"].schema if callable(getattr(k, "default", None))}
     r = await hass.config_entries.options.async_configure(r["flow_id"], {
         **defaults, "trash_dir": defaults["media_dir"] + "/trash", CONF_CAMERAS: "oops"})
     assert r["errors"] == {"trash_dir": "folder_inside_media", CONF_CAMERAS: "bad_mapping"}

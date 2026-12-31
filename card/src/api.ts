@@ -1,9 +1,10 @@
 import type { Diag } from "./diag";
-import type { EventsPage, Filters, Hass, ServerConfig, VgEvent } from "./types";
+import type { AlarmEntry, EventsPage, Filters, Hass, ServerConfig, VgEvent } from "./types";
 
 export interface SubMessage {
-  kind: "added" | "updated" | "removed" | "index" | "bulk";
+  kind: "added" | "updated" | "removed" | "index" | "bulk" | "alarm";
   event?: VgEvent;
+  alarm?: AlarmEntry;
   key?: string;
   phase?: string;
   progress?: number;

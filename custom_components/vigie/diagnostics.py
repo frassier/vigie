@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import VigieConfigEntry
-from .const import CONF_CAMERAS, VERSION
+from .const import CONF_CAMERAS, OPT_AI_ENTITY, OPT_ALARMS, VERSION
 
 _UNKNOWN_RE = re.compile(r"(?<![\w-])[\w-]+(?=_\d{2}_\d{14})")
 
@@ -88,7 +88,11 @@ async def async_get_config_entry_diagnostics(
             "cache_dir": rt.settings.cache_dir,
             "cameras": {f"camera_{i + 1}": loc for i, loc in enumerate(cams.values())},
             "locations": sorted(rt.settings.locations),
-            "options": dict(entry.options),
+            "options": {
+                **entry.options,  # entity ids can hold names: only how many
+                OPT_ALARMS: len(rt.settings.alarm_entities),
+                OPT_AI_ENTITY: bool(rt.settings.ai_entity),
+            },
         },
         "time_zone": str(rt.tz),
         "watch_mode": rt.watch_mode,
@@ -116,6 +120,10 @@ async def async_get_config_entry_diagnostics(
         "cache": {
             "enabled": bool(rt.cache and rt.cache.enabled),
             **(rt.cache.stats if rt.cache else {}),
+        },
+        "descriptions": {
+            "today": rt.describer.today if rt.describer else None,
+            "last_error": rt.describer.last_error if rt.describer else None,
         },
         "trash": {
             "enabled": bool(rt.trash and rt.trash.enabled),

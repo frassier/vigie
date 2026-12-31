@@ -5,7 +5,7 @@ import { Api, type SubMessage } from "./api";
 import { Diag } from "./diag";
 import { dayLabel, eventTitle, todayIn } from "./format";
 import { errorKey, pickLang, translator, type Lang } from "./i18n";
-import { CROP_ICON, I, TYPE_ICON, icon, namedIcon } from "./icons";
+import { CROP_ICON, I, TYPE_ICON, alarmLook, icon, namedIcon } from "./icons";
 import "./calendar";
 import { encodeFilters, loadFilters, readEventLink, saveFilters, writeHash } from "./filters";
 import { clipForThumb, clipMember, groupEvents, membersOf } from "./group";
@@ -14,10 +14,11 @@ import type { VigiePlayer } from "./player";
 import "./trash-view";
 import type { ConfirmRequest } from "./trash-view";
 import { styles, tokens } from "./styles";
-import { H_DAY, H_EVENT, H_EVENT_BARE, OVERSCAN, buildOffsets, indexAt, visibleRange } from "./window";
+import { H_DAY, H_DESC, H_EVENT, H_EVENT_BARE, OVERSCAN, buildOffsets, indexAt, visibleRange } from "./window";
 import {
   TYPE_KEYS,
   type CardConfig,
+  type AlarmEntry,
   type FeedItem,
   type Filters,
   type Hass,
@@ -27,7 +28,7 @@ import {
   type VgEvent,
 } from "./types";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 
 const EDITOR = {
   fr: {
@@ -83,6 +84,8 @@ export class VigieCard extends LitElement {
   @state() private sc?: ServerConfig;
   /** Events as the server sends them (one per camera clip or still burst), newest first. */
   @state() private raw: VgEvent[] = [];
+  /** Alarm changes over the same span as `raw`, newest first. */
+  @state() private alarms: AlarmEntry[] = [];
   private grouped?: { raw: VgEvent[]; rows: VgEvent[] };
   /** The rows: events that start together on several cameras are one moment (group.ts). */
   private get events(): VgEvent[] {
@@ -603,7 +606,7 @@ export class VigieCard extends LitElement {
 
   protected updated(changed: PropertyValues) {
     this.observeFeed();
-    if (changed.has("raw") || changed.has("load")) this.updateRange();
+    if (changed.has("raw") || changed.has("alarms") || changed.has("load")) this.updateRange();
     if (changed.has("expanded")) this.observeExpanded();
     if (!this.diag.marks.first_events && this.events.length && this.renderRoot.querySelector(".ev")) {
       requestAnimationFrame(() => {
@@ -733,6 +736,7 @@ export class VigieCard extends LitElement {
       if (gen !== this.gen) return;
       this.sc = sc;
       this.raw = page.events;
+      this.alarms = page.alarms ?? [];
       if (soft && this.expanded && !this.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
       this.cursor = page.next_cursor;
       this.hasMore = page.has_more;
@@ -760,6 +764,10 @@ export class VigieCard extends LitElement {
       if (gen !== this.gen) return;
       const known = new Set(this.raw.map((e) => e.key));
       this.raw = [...this.raw, ...page.events.filter((e) => !known.has(e.key))];
+      if (page.alarms?.length) {
+        const had = new Set(this.alarms.map((a) => a.id));
+        this.alarms = [...this.alarms, ...page.alarms.filter((a) => !had.has(a.id))];
+      }
       this.cursor = page.next_cursor ?? this.cursor;
       this.hasMore = page.has_more;
     } catch (err) {
@@ -812,6 +820,17 @@ export class VigieCard extends LitElement {
       }
       return;
     }
+    if (m.kind === "alarm") {
+      const al = m.alarm;
+      if (!al || this.alarms.some((a) => a.id === al.id)) return;
+      if (this.scrolled || this.filters.day_to) {
+        this.pending += 1;
+        return;
+      }
+      this.alarms = [al, ...this.alarms].sort((a, b) => b.ts - a.ts || b.id - a.id);
+      this.markFresh(`a-${al.id}`);
+      return;
+    }
     if (m.kind === "removed" && m.key) {
       this.raw = this.raw.filter((e) => e.key !== m.key);
       if (this.expanded && !this.events.some((e) => e.key === this.expanded)) this.expanded = undefined;
@@ -835,10 +854,15 @@ export class VigieCard extends LitElement {
       return;
     }
     this.insertSorted(ev);
-    this.fresh = new Set([...this.fresh, ev.key]);
+    this.markFresh(ev.key);
+  }
+
+  /** Highlight a row that has just arrived, for a moment. */
+  private markFresh(id: string) {
+    this.fresh = new Set([...this.fresh, id]);
     window.setTimeout(() => {
       const f = new Set(this.fresh);
-      f.delete(ev.key);
+      f.delete(id);
       this.fresh = f;
     }, 1700);
   }
@@ -868,7 +892,7 @@ export class VigieCard extends LitElement {
   }
 
   private memo?: {
-    events: VgEvent[]; expanded?: string; measured: number; split: boolean;
+    events: VgEvent[]; alarms: AlarmEntry[]; expanded?: string; measured: number; split: boolean;
     items: FeedItem[]; lastOfDay: Set<string>; firstOfDay: Set<string>; offsets: Float64Array;
     index: Map<string, number>; evPos: Map<string, number>;
   };
@@ -877,36 +901,47 @@ export class VigieCard extends LitElement {
 
   private rowHeight(it: FeedItem): number {
     if (it.kind === "day") return H_DAY;
+    if (it.kind === "alarm") return H_EVENT_BARE;
     if (!this.split && it.ev.key === this.expanded) return this.expandedH || 560;
-    return it.ev.thumbs.length ? H_EVENT : H_EVENT_BARE;
+    return (it.ev.thumbs.length ? H_EVENT : H_EVENT_BARE) + (it.ev.description ? H_DESC : 0);
   }
 
   /** Day headers + events + exact offsets; rebuilt only when inputs change (O(n)). */
   private feedModel() {
     const m = this.memo;
-    if (m && m.events === this.events && m.expanded === this.expanded
+    if (m && m.events === this.events && m.alarms === this.alarms && m.expanded === this.expanded
         && m.measured === this.measuredVersion && m.split === this.split) return m;
     const items: FeedItem[] = [];
     const lastOfDay = new Set<string>();
     const firstOfDay = new Set<string>();
     let day = "";
-    let prev: VgEvent | undefined;
-    for (const ev of this.events) {
-      if (ev.day !== day) {
-        if (prev) lastOfDay.add(prev.key);
-        firstOfDay.add(ev.key);
-        day = ev.day;
+    let prev = "";
+    const push = (d: string, it: FeedItem) => {
+      if (d !== day) {
+        if (prev) lastOfDay.add(prev);
+        firstOfDay.add(it.id);
+        day = d;
         items.push({ kind: "day", id: `d-${day}`, day });
       }
-      items.push({ kind: "event", id: `e-${ev.key}`, ev });
-      prev = ev;
+      items.push(it);
+      prev = it.id;
+    };
+    const al = this.alarms;
+    let a = 0;
+    const alarmsFrom = (ts: number) => {
+      for (; a < al.length && al[a].ts >= ts; a++) push(al[a].day, { kind: "alarm", id: `a-${al[a].id}`, al: al[a] });
+    };
+    for (const ev of this.events) {
+      alarmsFrom(ev.ts);
+      push(ev.day, { kind: "event", id: `e-${ev.key}`, ev });
     }
-    if (prev) lastOfDay.add(prev.key);
+    alarmsFrom(-Infinity);
+    if (prev) lastOfDay.add(prev);
     const offsets = buildOffsets(items.map((it) => this.rowHeight(it)));
     const index = new Map<string, number>();
     const evPos = new Map<string, number>();
     items.forEach((it, i) => { if (it.kind === "event") { index.set(it.ev.key, i); evPos.set(it.ev.key, evPos.size + 1); } });
-    this.memo = { events: this.events, expanded: this.expanded, measured: this.measuredVersion,
+    this.memo = { events: this.events, alarms: this.alarms, expanded: this.expanded, measured: this.measuredVersion,
                   split: this.split, items, lastOfDay, firstOfDay, offsets, index, evPos };
     return this.memo;
   }
@@ -945,7 +980,7 @@ export class VigieCard extends LitElement {
     if (!s && this.pending) this.showPending();
     const at = items[indexAt(offsets, top + 1)];
     if (at) {
-      const d = at.kind === "day" ? at.day : at.ev.day;
+      const d = at.kind === "day" ? at.day : at.kind === "alarm" ? at.al.day : at.ev.day;
       if (d !== this.topDay) this.topDay = d;
     }
     if (r.last >= items.length - 8) void this.loadMore();
@@ -1242,6 +1277,7 @@ export class VigieCard extends LitElement {
     const locs = (this.sc?.locations ?? []).filter((l) => !this.config.locations?.length || this.config.locations.includes(l.key));
     let types = (this.config.types?.length ? this.config.types : TYPE_KEYS) as TypeKey[];
     if (this.config.show_motion === false) types = types.filter((x) => x !== "motion");
+    if (!this.sc?.alarm) types = types.filter((x) => x !== "alarm");
     return { locs, types };
   }
 
@@ -1355,7 +1391,7 @@ export class VigieCard extends LitElement {
     const t = this.t;
     return html`${this.filters.day_to
       ? html`<div class="daybar"><span>${dayLabel(this.filters.day_to, todayIn(this.tz), this.uiLang, t)}
-            ${this.load === "ready" && this.events[0]?.day !== this.filters.day_to
+            ${this.load === "ready" && this.feedModel().items[0]?.id !== `d-${this.filters.day_to}`
               ? html`<span class="daynote">${t("empty.day.title")}</span>` : nothing}</span>
           <button class="btn" @click=${this.backToLatest}>${icon(I.chevronUp, 20)}${t("newer")}</button></div>`
       : nothing}`;
@@ -1387,7 +1423,7 @@ export class VigieCard extends LitElement {
     if (this.load !== "ready") {
       return html`<div class="feed" aria-busy="true">${this.showSkeleton ? this.renderSkeleton() : nothing}</div>`;
     }
-    if (!this.events.length) {
+    if (!this.events.length && !this.alarms.length) {
       const filtered = this.filters.locations.length || this.filters.types.length;
       return html`<div class="feed"><div class="state"><div class="spine"></div>
         ${filtered
@@ -1407,7 +1443,9 @@ export class VigieCard extends LitElement {
           ${it.kind === "day"
             ? html`<div class="dayhead" role="heading" aria-level="2"
                 @click=${this.showTitle ? nothing : this.onTitleTap}>${dayLabel(it.day, today, this.uiLang, t)}</div>`
-            : this.renderEvent(it.ev, lastOfDay.has(it.ev.key), firstOfDay.has(it.ev.key))}</div>`)}
+            : it.kind === "alarm"
+              ? this.renderAlarm(it.al, lastOfDay.has(it.id), firstOfDay.has(it.id))
+              : this.renderEvent(it.ev, lastOfDay.has(it.id), firstOfDay.has(it.id))}</div>`)}
       </div>
     </div>`;
   }
@@ -1420,6 +1458,27 @@ export class VigieCard extends LitElement {
       <div class="thumbs"><div class="thumb"></div></div></div>`)}`;
   }
 
+  /** "Alarme activée (nuit)", "22:31 • Maison • Paul": information only, nothing to open. */
+  private renderAlarm(al: AlarmEntry, last: boolean, first: boolean): TemplateResult {
+    const look = alarmLook(al.state);
+    const title = this.t(`alarm.${al.state}`);
+    const sub = [al.time, al.name, al.who].filter(Boolean).join(" • ");
+    return html`<div class="ev bare alarm ${look.cls} ${last ? "last" : ""} ${first ? "first" : ""} ${this.fresh.has(`a-${al.id}`) ? "fresh" : ""}"
+        role="article" aria-label="${title}, ${dayLabel(al.day, todayIn(this.tz), this.uiLang, this.t)}, ${sub}">
+      <div class="spine-head"></div>
+      <div class="spine" style="--spine-top:37px"></div>
+      <div class="badges"><span class="badge ${look.cls}">${icon(look.icon, 19)}</span></div>
+      <div class="head"><div class="titles"><p class="etitle">${title}</p><div class="esub">${sub}</div></div></div>
+    </div>`;
+  }
+
+  /** The AI's sentence, marked as such: it can be wrong. */
+  private renderDesc(text: string | undefined) {
+    if (!text) return nothing;
+    const label = this.t("desc.ai");
+    return html`<p class="desc"><span role="img" aria-label=${label} title=${label}>${icon(I.ai, 14)}</span>${text}</p>`;
+  }
+
   private renderEvent(ev: VgEvent, last: boolean, first = false): TemplateResult {
     const t = this.t;
     const expanded = !this.split && this.expanded === ev.key;
@@ -1430,7 +1489,7 @@ export class VigieCard extends LitElement {
     // roving tabindex: one row is in the Tab order (the selected one, else the first)
     const tabbable = (this.selected ?? this.events[0]?.key) === ev.key;
     const pos = this.feedModel().evPos.get(ev.key) ?? 0;
-    return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"}
+    return html`<div class="ev ${expanded ? "expanded" : ""} ${selected ? "selected" : ""} ${ev.thumbs.length ? "" : "bare"} ${ev.description ? "hasdesc" : ""}
         ${this.menu?.key === ev.key ? "menuopen" : ""}
         ${last ? "last" : ""} ${first ? "first" : ""} ${membersOf(ev).some((m) => this.fresh.has(m.key)) ? "fresh" : ""}"
         role="article" tabindex=${tabbable ? 0 : -1} aria-posinset=${pos} aria-setsize=${this.hasMore ? -1 : this.events.length}
@@ -1456,6 +1515,7 @@ export class VigieCard extends LitElement {
             : nothing}
         </div>
       </div>
+      ${this.renderDesc(expanded ? this.clipOf(ev).description ?? ev.description : ev.description)}
       ${expanded ? html`<div class="player-wrap">${this.renderPlayer(ev, false)}</div>` : nothing}
       ${this.renderThumbs(ev)}
       ${expanded ? html`<div class="spine-tail"></div>` : nothing}
@@ -1587,6 +1647,7 @@ export class VigieCard extends LitElement {
           <div class="esub">${dayLabel(ev.day, today, this.uiLang, t)} • ${ev.time} • ${this.locText(ev)}</div>
         </div>
       </div>
+      ${this.renderDesc(this.clipOf(ev).description ?? ev.description)}
       ${ev.thumbs.length > (ev.thumbs[0]?.kind === "poster" ? 1 : 0)
         ? html`<div class="stills">${ev.thumbs.map((th, i) => th.kind !== "still" ? nothing : html`
             <button class="thumb" aria-label="${this.thumbLabel(ev, th)} (${i + 1} / ${ev.thumbs.length})" @click=${() => this.openThumb(ev, th)}>

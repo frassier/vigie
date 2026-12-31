@@ -1,7 +1,7 @@
 {
   "domain": "vigie",
   "name": "Vigie",
-  "after_dependencies": ["ffmpeg", "frontend"],
+  "after_dependencies": ["ai_task", "ffmpeg", "frontend", "media_source"],
   "codeowners": ["@frassier"],
   "config_flow": true,
   "dependencies": ["http", "websocket_api"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/frassier/vigie/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

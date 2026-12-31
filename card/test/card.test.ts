@@ -77,6 +77,42 @@ describe("Lovelace API", () => {
     await loading;
     expect(c.raw.map((e: any) => e.key)).toEqual(["late", "old"]);
   });
+  it("puts alarm changes between the events, under their own day", async () => {
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card", language: "fr" });
+    document.body.appendChild(c);
+    const ev = (key: string, ts: number, day: string, o = {}) => ({ key, ts, day, time: "", camera: "a", location: "a",
+      types: ["person"], thumbs: [{ id: ts, kind: "still", src: "/x" }], flags: [], thumbs_exp: 9e9, has_clip: true, duration: 5, ...o });
+    const al = (id: number, ts: number, day: string, state: string) => ({ id, ts, day, time: "22:31", state, name: "Maison", who: "Paul" });
+    c.load = "ready";
+    c.raw = [ev("n", 3000, "2026-12-22", { description: "Une personne en rouge" }), ev("o", 1000, "2026-12-21")];
+    c.alarms = [al(3, 4000, "2026-12-22", "triggered"), al(2, 2000, "2026-12-21", "armed_night"), al(1, 500, "2026-12-20", "disarmed")];
+    const m = c.feedModel();
+    expect(m.items.map((i: any) => i.id)).toEqual(
+      ["d-2026-12-22", "a-3", "e-n", "d-2026-12-21", "a-2", "e-o", "d-2026-12-20", "a-1"]);
+    expect([...m.firstOfDay]).toEqual(["a-3", "a-2", "a-1"]);
+    expect([...m.lastOfDay]).toEqual(["e-n", "e-o", "a-1"]);
+    const h = (i: number) => m.offsets[i + 1] - m.offsets[i];
+    expect([h(1), h(2), h(5)]).toEqual([66, 208, 162]); // alarm, event with a description, event
+    c.range = { first: 0, last: 9 };
+    await c.updateComplete;
+    const row = c.renderRoot.querySelector(".alarm.a-armed")!;
+    expect(row.textContent).toContain("Alarme activée (nuit)");
+    expect(row.textContent).toContain("22:31 • Maison • Paul");
+    expect(c.renderRoot.querySelector(".desc")!.textContent).toContain("Une personne en rouge");
+    c.onPush({ kind: "alarm", alarm: al(4, 5000, "2026-12-22", "disarmed") });
+    c.onPush({ kind: "alarm", alarm: al(4, 5000, "2026-12-22", "disarmed") }); // twice: once
+    expect(c.alarms.map((a: any) => a.id)).toEqual([4, 3, 2, 1]);
+    c.remove();
+  });
+  it("offers the alarm filter only when an alarm is set up", () => {
+    const c = make() as any;
+    c.setConfig({ type: "custom:vigie-card" });
+    c.sc = { locations: [], types: [], index: {} };
+    expect(c.offered().types).not.toContain("alarm");
+    c.sc = { ...c.sc, alarm: true };
+    expect(c.offered().types).toContain("alarm");
+  });
   it("hides the title by default and puts the calendar into the filter bar", async () => {
     const c = make() as any;
     c.setConfig({ type: "custom:vigie-card" });

@@ -18,6 +18,7 @@ from .const import (
     DEFAULT_LOCATION_ICON,
     DOMAIN,
     LOCATION_ICONS,
+    SIGNAL_ALARM,
     SIGNAL_CHANGES,
     SIGNAL_PROGRESS,
     TYPE_ICONS,
@@ -33,12 +34,14 @@ POSTER_URL = "/api/vigie/poster/{}"
 MAX_LIMIT = 200
 BULK_THRESHOLD = 50  # more changes than this in one batch -> one "bulk" hint instead
 THUMB_WIDTH = 320
+ALARM = "alarm"  # a filter next to the detection types, not a type of event
+MAX_ALARMS = 500  # alarm changes per page of events
 
 _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}$")
 _FILTER_SCHEMA = {
     vol.Optional("locations"): vol.All([str], vol.Length(max=50)),
     vol.Optional("cameras"): vol.All([str], vol.Length(max=50)),
-    vol.Optional("types"): vol.All([vol.In(TYPES)], vol.Length(max=len(TYPES))),
+    vol.Optional("types"): vol.All([vol.In((*TYPES, ALARM))], vol.Length(max=len(TYPES) + 1)),
     vol.Optional("day_from"): _DAY,
     vol.Optional("day_to"): _DAY,
 }
@@ -63,10 +66,12 @@ def _runtime(hass: HomeAssistant):
 
 
 def _filters(msg: dict) -> Filters:
+    types = msg.get("types") or ()
     return Filters(
         locations=tuple(msg.get("locations") or ()),
         cameras=tuple(msg.get("cameras") or ()),
-        types=mask_from_types(msg.get("types") or ()),
+        types=mask_from_types([t for t in types if t != ALARM]),
+        alarm=ALARM in types,
         day_from=msg.get("day_from"),
         day_to=msg.get("day_to"),
     )
@@ -161,7 +166,28 @@ class Presenter:
 
     async def events(self, rows: list[dict], *, detail: bool = False) -> list[dict]:
         files = await self.rt.store.call("files_for_events", [r["id"] for r in rows])
-        return [self.event(r, files[r["id"]], detail=detail) for r in rows]
+        texts = await self.rt.store.call("descriptions_for", [r["key"] for r in rows])
+        out = [self.event(r, files[r["id"]], detail=detail) for r in rows]
+        for ev in out:
+            if text := texts.get(ev["key"]):
+                ev["description"] = text
+        return out
+
+
+async def _alarms(rt, f: Filters, rows: list[dict], more: bool, before) -> list[dict]:
+    """The alarm changes that belong on this page of events: from its oldest event (or from the
+    beginning, on the last page) up to where the previous page stopped."""
+    if rt.alarm is None or not f.alarms:
+        return []
+    found = await rt.store.call(
+        "list_alarms",
+        rt.alarm.entities,
+        f,
+        rows[-1]["ts"] if more and rows else None,
+        before[0] if before else None,
+        MAX_ALARMS,
+    )
+    return [rt.alarm.present(a) for a in found]
 
 
 def _not_ready(connection, msg) -> None:
@@ -203,6 +229,7 @@ async def ws_config(hass: HomeAssistant, connection, msg) -> None:
                 )
             ],
             "types": [{"key": t, "icon": TYPE_ICONS[t]} for t in TYPES],
+            "alarm": rt.alarm is not None,
             "cameras": cams,
             "can_delete": connection.user.is_admin and rt.trash is not None and rt.trash.enabled,
             "trash_problem": rt.trash.problem if rt.trash else None,
@@ -238,15 +265,20 @@ async def ws_events(hass: HomeAssistant, connection, msg) -> None:
     except vol.Invalid:
         connection.send_error(msg["id"], "invalid_format", "bad cursor")
         return
+    alarms: list[dict] = []
     if "keys" in msg:
         rows, more = await rt.store.call("events_by_keys", msg["keys"]), False
     else:
-        rows, more = await rt.store.call("list_events", _filters(msg), msg["limit"], before, after)
+        f = _filters(msg)
+        rows, more = await rt.store.call("list_events", f, msg["limit"], before, after)
+        if after is None:
+            alarms = await _alarms(rt, f, rows, more, before)
     events = await Presenter(hass, rt, connection).events(rows)
     connection.send_result(
         msg["id"],
         {
             "events": events,
+            "alarms": alarms,
             "next_cursor": encode_cursor(rows[-1]["ts"], rows[-1]["id"]) if rows else None,
             "prev_cursor": encode_cursor(rows[0]["ts"], rows[0]["id"]) if rows else None,
             "has_more": more,
@@ -275,7 +307,12 @@ async def ws_days(hass: HomeAssistant, connection, msg) -> None:
         connection.send_error(msg["id"], "invalid_format", "range must be 0-400 days")
         return
     f = _filters({**msg, "day_from": msg["from"], "day_to": msg["to"]})
-    connection.send_result(msg["id"], await rt.store.call("day_counts", f))
+    res = await rt.store.call("day_counts", f)
+    if rt.alarm and f.alarms:
+        extra = await rt.store.call("alarm_day_counts", rt.alarm.entities, f)
+        for day, n in extra.items():
+            res["days"][day] = res["days"].get(day, 0) + n
+    connection.send_result(msg["id"], res)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "vigie/event", vol.Required("key"): str})
@@ -399,6 +436,13 @@ async def ws_subscribe(hass: HomeAssistant, connection, msg) -> None:
         hass.async_create_task(_push(ch), eager_start=True)
 
     @callback
+    def on_alarm(entry: dict) -> None:
+        if f.alarms:
+            connection.send_message(
+                websocket_api.event_message(msg_id, {"kind": "alarm", "alarm": entry})
+            )
+
+    @callback
     def on_progress(p) -> None:
         connection.send_message(
             websocket_api.event_message(
@@ -409,6 +453,7 @@ async def ws_subscribe(hass: HomeAssistant, connection, msg) -> None:
     unsubs = [
         async_dispatcher_connect(hass, SIGNAL_CHANGES.format(entry_id), on_changes),
         async_dispatcher_connect(hass, SIGNAL_PROGRESS.format(entry_id), on_progress),
+        async_dispatcher_connect(hass, SIGNAL_ALARM.format(entry_id), on_alarm),
     ]
 
     @callback

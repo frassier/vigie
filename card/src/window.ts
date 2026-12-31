@@ -5,6 +5,7 @@
 export const H_DAY = 72; // .dayhead: 26 + 28 + 18
 export const H_EVENT = 162; // .ev: head 48 + thumbs 14 + 82 + padding 18
 export const H_EVENT_BARE = 66; // .ev without thumbnails: head 48 + padding 18
+export const H_DESC = 46; // .desc on a closed row: 6 + two lines of 20
 export const OVERSCAN = 400; // px rendered above and below the viewport
 
 /** offsets[i] = top of row i; offsets[n] = total height. */

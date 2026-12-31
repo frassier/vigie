@@ -122,7 +122,7 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-14: **Dev DB volume.** The dev HA keeps `/config/vigie` (the index DB) on a Docker volume. On the Windows bind mount, SQLite made the name pass about 25× slower: 5% after 45 s, against all 66,597 files in about 30 s on the volume. The user's server has native ext4, but a slow `/config` disk (NAS/SD) would slow indexing, so this goes on the user checklist.
 - 2026-12-14: **Dev HA setup.** The dev HA's Vigie entry is created through the real config flow by `tools/dev/setup_entry.py`, which is idempotent.
 
-- 2026-12-14: **Virtualization.** `@lit-labs/virtualizer` was replaced by our own exact windowing (`card/src/window.ts`). The virtualizer lost smoothness as the list grew (ResizeObserver churn); ours holds 60 fps at 4× deep in 9,160 events and saves 9 KB gz. **Rule:** collapsed row heights are fixed in CSS (`.ev` 162/66 px, `.dayhead` 72 px) and must match `H_*` in `window.ts`. Only the expanded row is measured.
+- 2026-12-14: **Virtualization.** `@lit-labs/virtualizer` was replaced by our own exact windowing (`card/src/window.ts`). The virtualizer lost smoothness as the list grew (ResizeObserver churn); ours holds 60 fps at 4× deep in 9,160 events and saves 9 KB gz. **Rule:** collapsed row heights are fixed in CSS (`.ev` 162/66 px, +46 px with a description, `.dayhead` 72 px) and must match `H_*` in `window.ts`. Only the expanded row is measured.
 - 2026-12-14: **Thumbnails stay `loading="lazy"`.** Eager loading doubled the requests before the first scroll (P7).
 - 2026-12-14: **Icons** are inline `@mdi/js` paths, not `ha-icon`: no icon-set download before the first paint.
 - 2026-12-14: **P2 method.** Realistic decaying flings (6,000 px/s, ×0.998/ms), measured inside an already-loaded 3-month list. Details in PERF.md.
@@ -175,6 +175,9 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-22: **A tap on a picture always plays a video, never opens the picture full size** (user, said twice). `clipForThumb` in `group.ts`: its own clip, else its camera's in the moment, else the moment's. The lightbox is only for rows without any clip.
 - 2026-12-22: **Notification links = HA event `vigie_new_clip` + `#vigie=e:<key>`.** Vigie doesn't know the dashboard's path, so the event carries only the hash. Scans never announce: a restart or a big copy would send a burst.
 - 2026-12-22: **Every cache job, background ones too, must be registered in `_inflight`**: two jobs for one image write the same `*.tmp`. A cancelled job kills its ffmpeg and frees its waiters.
+- 2026-12-31: **Alarm changes are their own table and API list, not events** (user request). They have no files, so trash, matching, moments and keys don't apply. The card weaves them in by time (`feedModel`).
+- 2026-12-31: **AI descriptions use HA's AI Task entities, off until one is picked** (user request). No key, provider or AI dependency in Vigie, and the user decides whether pictures leave the house. Never describe recordings from before it was turned on.
+- 2026-12-31: **The dev HA has a manual alarm panel and a fake AI** (`dev/ha-template/custom_components/vigie_fake_ai`). Both options stay off except inside `extras.spec.ts`: alarm rows would change what other specs find on top.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
@@ -189,7 +192,7 @@ Run these from the repo root on Windows:
 - **Commit:** `… exec -w /work devbox bash tools/dev/commit.sh "message"`. It refuses if `.env` files or the HA config would be committed.
 - **After changing integration code:** `docker compose -f dev/compose.yaml restart ha`.
 - **PowerShell quoting:** it mangles nested quotes in `bash -c "…"`, so put anything complex in a script under `tools/dev/`.
-- **New dev HA:** delete `dev/ha-config` and `dev/.env.test`, copy `dev/ha-template/configuration.yaml` into `dev/ha-config/`, start `ha`, then run these in devbox: `uv run python tools/dev/onboard.py`, `uv run python tools/dev/setup_entry.py`, `uv run python tools/dev/setup_dashboard.py`.
+- **New dev HA:** delete `dev/ha-config` and `dev/.env.test`, copy the contents of `dev/ha-template/` into `dev/ha-config/`, start `ha`, then run these in devbox: `uv run python tools/dev/onboard.py`, `uv run python tools/dev/setup_entry.py`, `uv run python tools/dev/setup_dashboard.py`.
 - **Card:** `… exec -w /work/card devbox npm run build`, which typechecks, builds into `custom_components/vigie/frontend/` and checks the size. Then restart `ha`: the bundle URL carries its hash. Run `npx vitest run` for the unit tests.
 - **Screenshots:** set `STEP=x.y` when running a spec; screenshots land in `docs/screens/x.y/`. `tools/dev/contact_sheet.py` builds sheets for review.
 - **P14 fresh install:** `powershell -File tools/dev/fresh_install.ps1`, run from Windows.

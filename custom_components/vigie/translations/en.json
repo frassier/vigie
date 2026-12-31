@@ -59,7 +59,15 @@
           "reconcile_min": "Full folder check every",
           "default_clip_s": "Assumed clip length when unknown",
           "watch_mode": "How to detect new files",
-          "smart_crop": "Crop thumbnails around the detected person, vehicle or animal"
+          "smart_crop": "Crop thumbnails around the detected person, vehicle or animal",
+          "alarm_entities": "Alarms to show in the timeline",
+          "ai_entity": "AI service that describes new events",
+          "ai_daily_limit": "Descriptions per day, at most"
+        },
+        "data_description": {
+          "alarm_entities": "Each time it's armed, disarmed or triggered shows in the timeline. Vigie never controls the alarm.",
+          "ai_entity": "Empty: no descriptions. Pictures of new events are sent to the service you pick: if it's a cloud service, they leave your home. Recordings already there are never sent.",
+          "ai_daily_limit": "Your AI service may charge for each description."
         }
       }
     },
@@ -73,7 +81,8 @@
       "folder_not_writable": "Home Assistant can't create or write this folder. Check the permissions for the container's user (PUID/PGID).",
       "bad_mapping": "Each line must look like `name = value`.",
       "empty_mapping": "Add at least one camera.",
-      "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri)."
+      "bad_location_key": "Location keys may only use lowercase letters, digits and _ (e.g. cour, abri).",
+      "ai_no_pictures": "This AI service doesn't accept pictures. Pick another one."
     }
   },
   "selector": {

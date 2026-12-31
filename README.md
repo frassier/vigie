@@ -80,6 +80,18 @@ actions:
 
 The event carries `key`, `link`, `timestamp`, `time`, `camera`, `location`, `location_name` and `types` (`person`, `car`, `cat`, `package`, `visitor`, `motion`). It fires once per clip, so two cameras seeing the same person give two events. Clips more than an hour old, and those that arrived while Home Assistant was off, aren't announced. With *New-file detection* unavailable, new clips are found by the periodic check and aren't announced either.
 
+## Alarm in the timeline
+Under **Settings → Devices & services → Vigie → Configure**, pick one or more alarm panels in *Alarms to show in the timeline*. Each change to armed, disarmed or triggered gets its own row, with who did it when Home Assistant knows. Entries start from then on. Vigie only listens: it never arms or disarms anything.
+
+## AI descriptions
+Vigie can add one sentence to each new event, such as "A person in a red coat walks to the door". It uses Home Assistant's **AI Task** feature, so set up an AI integration that offers it and accepts pictures first (for example Google Gemini, OpenAI, or Ollama on your own machine). Then pick it in Vigie's options.
+
+- **Privacy:** up to 3 pictures of each new event are sent to the service you pick. With a cloud service, pictures of your home leave it. With a local one, they don't.
+- **Cost:** your service may charge per request. *Descriptions per day, at most* caps it (150 by default).
+- Only events recorded after you turn it on are described, about 20 seconds after they arrive.
+- A description can be wrong. Don't rely on it for safety.
+- If nothing appears, check the attributes `ai_described_today` and `ai_last_error` of `sensor.vigie_index`.
+
 ## Integration options
 **Settings → Devices & services → Vigie → Configure**:
 
@@ -93,6 +105,9 @@ The event carries `key`, `link`, `timestamp`, `time`, `camera`, `location`, `loc
 | Cache size limit | 20 GB |
 | Background thumbnails and streamable copies | On |
 | Crop thumbnails around the detected person, vehicle or animal | On |
+| Alarms to show in the timeline | None |
+| AI service that describes new events | None |
+| Descriptions per day, at most | 150 |
 | Full folder check interval | 10 min |
 | Assumed clip length when unknown | 60 s |
 | New-file detection | File events, or polling for network shares |

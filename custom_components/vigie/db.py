@@ -42,6 +42,13 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS detections(
   file_id INTEGER PRIMARY KEY, model TEXT NOT NULL, at INTEGER NOT NULL, ms INTEGER,
   boxes TEXT, crop TEXT, error TEXT, w INTEGER, h INTEGER, crop_rev INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS alarms(
+  id INTEGER PRIMARY KEY, entity_id TEXT NOT NULL, ts INTEGER NOT NULL, day TEXT NOT NULL,
+  state TEXT NOT NULL, who TEXT);
+CREATE TABLE IF NOT EXISTS descriptions(
+  key TEXT PRIMARY KEY, at INTEGER NOT NULL, text TEXT, error TEXT);
+CREATE INDEX IF NOT EXISTS al_ts ON alarms(ts);
+CREATE INDEX IF NOT EXISTS de_at ON descriptions(at);
 CREATE INDEX IF NOT EXISTS ev_feed ON events(state, ts DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ev_day ON events(state, day);
 CREATE INDEX IF NOT EXISTS ev_loc ON events(state, location, ts DESC);
@@ -59,6 +66,13 @@ class Filters:
     types: int = 0  # bitmask; any-of
     day_from: str | None = None
     day_to: str | None = None
+    alarm: bool = False  # the "Alarme" filter is ticked
+
+    @property
+    def alarms(self) -> bool:
+        """Alarm changes belong to the house, not to a camera or a detection: they show when
+        nothing is filtered, or when asked for."""
+        return self.alarm or not (self.types or self.locations or self.cameras)
 
     def matches(self, ev: dict) -> bool:
         if ev.get("state", "active") != "active":
@@ -67,7 +81,7 @@ class Filters:
             return False
         if self.cameras and ev["camera"] not in self.cameras:
             return False
-        if self.types and not ev["types"] & self.types:
+        if (self.types or self.alarm) and not ev["types"] & self.types:
             return False
         if self.day_from and ev["day"] < self.day_from:
             return False
@@ -507,6 +521,8 @@ class VigieDB:
         if f.types:
             where.append(f"({a}types & ?) != 0")
             args.append(f.types)
+        elif f.alarm:  # only the alarm
+            where.append("0")
         if f.day_from:
             where.append(f"{a}day >= ?")
             args.append(f.day_from)
@@ -583,7 +599,9 @@ class VigieDB:
     def unknown_names(self, names: list[str]) -> set[str]:
         """Those never indexed before, in any state."""
         q = ",".join("?" * len(names))
-        known = {r[0] for r in self.conn.execute(f"SELECT name FROM files WHERE name IN ({q})", names)}
+        known = {
+            r[0] for r in self.conn.execute(f"SELECT name FROM files WHERE name IN ({q})", names)
+        }
         return set(names) - known
 
     def events_of_clips(self, names: list[str]) -> list[dict]:
@@ -986,6 +1004,101 @@ class VigieDB:
             " AND NOT EXISTS (SELECT 1 FROM cache c WHERE c.file_id=files.id AND c.variant='remux')",
             (since_ts,),
         ).fetchone()[0]
+
+    # ------------------------------------------------------------------ alarm changes
+    def alarm_add(self, entity_id: str, ts: int, day: str, state: str, who: str | None) -> dict:
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO alarms(entity_id, ts, day, state, who) VALUES(?, ?, ?, ?, ?)",
+                (entity_id, ts, day, state, who),
+            )
+        r = self.conn.execute("SELECT * FROM alarms WHERE id=?", (cur.lastrowid,)).fetchone()
+        return dict(r)
+
+    @staticmethod
+    def _alarm_where(entities: list[str], f: Filters) -> tuple[str, list]:
+        where, args = f"entity_id IN ({','.join('?' * len(entities))})", list(entities)
+        if f.day_from:
+            where += " AND day >= ?"
+            args.append(f.day_from)
+        if f.day_to:
+            where += " AND day <= ?"
+            args.append(f.day_to)
+        return where, args
+
+    def list_alarms(
+        self, entities: list[str], f: Filters, from_ts: int | None, below_ts: int | None, limit: int
+    ) -> list[dict]:
+        """Newest first, from_ts <= ts < below_ts (None: no bound)."""
+        where, args = self._alarm_where(entities, f)
+        if from_ts is not None:
+            where += " AND ts >= ?"
+            args.append(from_ts)
+        if below_ts is not None:
+            where += " AND ts < ?"
+            args.append(below_ts)
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                f"SELECT * FROM alarms WHERE {where} ORDER BY ts DESC, id DESC LIMIT ?",
+                (*args, limit),
+            )
+        ]
+
+    def alarm_day_counts(self, entities: list[str], f: Filters) -> dict[str, int]:
+        where, args = self._alarm_where(entities, f)
+        return dict(
+            self.conn.execute(
+                f"SELECT day, COUNT(*) FROM alarms WHERE {where} GROUP BY day", args
+            ).fetchall()
+        )
+
+    # ------------------------------------------------------------------ AI descriptions
+    def describe_since(self) -> int:
+        """When descriptions were turned on: nothing recorded before is ever sent."""
+        at = self.meta("describe_since")
+        if at is None:
+            at = str(int(time.time()))
+            self.set_meta("describe_since", at)
+        return int(at)
+
+    def describe_off(self) -> None:
+        self.conn.execute("DELETE FROM meta WHERE key='describe_since'")
+
+    def pending_describe(self, since_ts: int, limit: int) -> list[dict]:
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT * FROM events e WHERE state='active' AND ts >= ? AND ts <= ?"
+                " AND NOT EXISTS (SELECT 1 FROM descriptions d WHERE d.key = e.key)"
+                " ORDER BY ts DESC, id DESC LIMIT ?",
+                (since_ts, int(time.time()) + 86_400, limit),
+            )
+        ]
+
+    def description_put(self, key: str, at: int, text: str | None, error: str | None) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO descriptions(key, at, text, error) VALUES(?, ?, ?, ?)",
+            (key, at, text, error),
+        )
+
+    def descriptions_since(self, at: int) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM descriptions WHERE at >= ?", (at,)
+        ).fetchone()[0]
+
+    def descriptions_for(self, keys: list[str]) -> dict[str, str]:
+        if not keys:
+            return {}
+        q = ",".join("?" * len(keys))
+        return dict(
+            self.conn.execute(
+                f"SELECT key, text FROM descriptions WHERE key IN ({q}) AND text IS NOT NULL", keys
+            ).fetchall()
+        )
+
+    def descriptions_prune(self) -> None:
+        self.conn.execute("DELETE FROM descriptions WHERE key NOT IN (SELECT key FROM events)")
 
     # ------------------------------------------------------------------ stats
     def stats(self) -> dict:

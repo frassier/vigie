@@ -1,11 +1,16 @@
 // Inline MDI paths: no icon-set download, so badges render on the first paint.
 import {
+  mdiAlarmLight,
   mdiAlertCircleOutline,
   mdiBugOutline,
   mdiCalendarMonthOutline,
   mdiCar,
   mdiCctv,
   mdiCheck,
+  mdiCreation,
+  mdiShieldHome,
+  mdiShieldLock,
+  mdiShieldOffOutline,
   mdiChevronDown,
   mdiCropFree,
   mdiTimerSandEmpty,
@@ -80,6 +85,7 @@ export const I = {
   copy: mdiContentCopy,
   check: mdiCheck,
   eye: mdiEyeOutline,
+  ai: mdiCreation,
 };
 
 export const TYPE_ICON: Record<string, string> = {
@@ -90,7 +96,15 @@ export const TYPE_ICON: Record<string, string> = {
   visitor: mdiDoorbell,
   // not mdiMotionSensor: its running figure looked like "Personne" (user, 2026-12-14)
   motion: mdiMotion,
+  alarm: mdiShieldHome,
 };
+
+/** Alarm rows: look (class a-*) and icon per state; every "armed_*" is "armed". */
+export function alarmLook(state: string): { cls: string; icon: string } {
+  if (state === "triggered") return { cls: "a-triggered", icon: mdiAlarmLight };
+  if (state === "disarmed") return { cls: "a-disarmed", icon: mdiShieldOffOutline };
+  return { cls: "a-armed", icon: mdiShieldLock };
+}
 
 /** Smart-crop status badges on thumbnails. */
 export const CROP_ICON: Record<string, string> = {

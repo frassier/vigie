@@ -1,5 +1,6 @@
-export type TypeKey = "person" | "car" | "cat" | "package" | "visitor" | "motion";
-export const TYPE_KEYS: TypeKey[] = ["person", "car", "cat", "package", "visitor", "motion"];
+/** Detection types, plus "alarm": a filter only (alarm changes aren't camera events). */
+export type TypeKey = "person" | "car" | "cat" | "package" | "visitor" | "motion" | "alarm";
+export const TYPE_KEYS: TypeKey[] = ["person", "car", "cat", "package", "visitor", "motion", "alarm"];
 
 export interface Thumb {
   id: number;
@@ -26,10 +27,23 @@ export interface VgEvent {
   flags: string[];
   trashed_at?: number;
   purge_at?: number | null;
+  /** One sentence by the AI service picked in Vigie's options. */
+  description?: string;
   /** A moment seen by several cameras (group.ts): its events, oldest first. Card-side only. */
   members?: VgEvent[];
   /** Every location of a moment, in order of appearance. Card-side only. */
   locations?: string[];
+}
+
+/** The alarm was armed, disarmed or triggered. */
+export interface AlarmEntry {
+  id: number;
+  ts: number;
+  day: string;
+  time: string;
+  state: string;
+  name: string;
+  who: string | null;
 }
 
 export interface ServerConfig {
@@ -37,6 +51,8 @@ export interface ServerConfig {
   locations: { key: string; name: string; icon: string }[];
   types: { key: TypeKey; icon: string }[];
   cameras: string[];
+  /** An alarm panel is picked in Vigie's options. */
+  alarm?: boolean;
   can_delete: boolean;
   trash_problem: string | null;
   retention_days: number;
@@ -47,6 +63,7 @@ export interface ServerConfig {
 
 export interface EventsPage {
   events: VgEvent[];
+  alarms?: AlarmEntry[];
   next_cursor: string | null;
   prev_cursor: string | null;
   has_more: boolean;
@@ -96,4 +113,5 @@ export interface Hass {
 
 export type FeedItem =
   | { kind: "day"; id: string; day: string }
+  | { kind: "alarm"; id: string; al: AlarmEntry }
   | { kind: "event"; id: string; ev: VgEvent };
