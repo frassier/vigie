@@ -2191,7 +2191,7 @@ var ls = Object.defineProperty, $ = (r, e, t, s) => {
     (o = r[a]) && (i = o(e, t, i) || i);
   return i && ls(e, t, i), i;
 };
-const ve = "0.5.0", ds = {
+const ve = "0.5.1", ds = {
   fr: {
     title: "Titre",
     show_title: "Afficher le titre de la carte",

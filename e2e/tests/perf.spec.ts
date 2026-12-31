@@ -60,11 +60,14 @@ test("P1: first events visible < 500 ms after the card opens (4x CPU throttle)",
 test("P2: smooth fling-scroll through 3 months (4x CPU throttle)", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "CPU throttling needs Chrome DevTools");
   test.setTimeout(240_000);
+  // compare versions on the same data: CARD_FILE=<another build of vigie-card.js> P2_SECONDS=20
+  const other = process.env.CARD_FILE;
+  if (other) await page.route(/vigie-card\.js/, (rt) => rt.fulfill({ path: other, contentType: "text/javascript" }));
   await openSignedIn(page, "/dashboard-cameras/fil-actualite");
   await expect(card(page).locator(".ev").first()).toBeVisible({ timeout: 20_000 });
   const rate = Number(process.env.THROTTLE ?? 4);
   await throttle(page, rate);
-  const res = await page.evaluate(async (find) => {
+  const res = await page.evaluate(async ([find, ms]) => {
     const c = eval(find) as any;
     let renders = 0;
     const orig = c.render.bind(c);
@@ -77,6 +80,14 @@ test("P2: smooth fling-scroll through 3 months (4x CPU throttle)", async ({ page
       feed.scrollTop = feed.scrollHeight;
       await new Promise((r) => setTimeout(r, 40));
     }
+    // Thumbnails ready on the server, the realistic case (CLAUDE.md): ones never shown before are
+    // rendered during the measurement and cost 5-15% long frames, on every version (2026-12-31).
+    // no-store: the browser still has to download them while scrolling.
+    const mid = c.events.slice(Math.floor(c.events.length / 2) - 20).slice(0, 1500);
+    const urls: string[] = mid.flatMap((e: any) => e.thumbs.map((t: any) => `${t.src}&width=320`));
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let u = urls.pop(); u; u = urls.pop()) await fetch(u, { cache: "no-store" }).then((r) => r.blob()).catch(() => 0);
+    }));
     feed.scrollTop = feed.scrollHeight / 2;
     await new Promise((r) => setTimeout(r, 1000));
     renders = 0;
@@ -97,7 +108,7 @@ test("P2: smooth fling-scroll through 3 months (4x CPU throttle)", async ({ page
         v *= Math.pow(0.998, dt);
         if (v < 0.3) v = 6;
         feed.scrollTop = pos;
-        if (now - t0 > 60_000) return done();
+        if (now - t0 > ms) return done();
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
@@ -108,7 +119,11 @@ test("P2: smooth fling-scroll through 3 months (4x CPU throttle)", async ({ page
     return { frames: frames.length, fps: Math.round(1000 / avg), long_pct: +(100 * long / frames.length).toFixed(1),
              reached: c.topDay, events_loaded: c.events.length, card_renders: renders,
              seconds: Math.round((performance.now() - t0) / 1000) };
-  }, FIND_CARD);
+  }, [FIND_CARD, 1000 * Number(process.env.P2_SECONDS ?? 60)] as const);
+  if (other) { // a comparison: print, don't judge or save
+    console.log("p2_compare", JSON.stringify(res));
+    return;
+  }
   save(`p2_scroll_x${rate}`, res);
   expect(res.fps).toBeGreaterThanOrEqual(55);
   expect(res.long_pct).toBeLessThan(5);

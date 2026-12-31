@@ -135,7 +135,7 @@ Newest at the bottom. Add a line for every non-obvious choice.
   - `tools/set_owner.sh USER` fills in the GitHub owner.
 - 2026-12-14: **"Bulk" change notices are soft and throttled** (the P14 fresh install found this). They're one refresh per 5 s at most, with no skeleton, and never happen while an event is open, a menu or dialog is up, the list is scrolled, or the desktop player is playing; the pill counts them instead.
 - 2026-12-14: **Background scans resume from a cursor; they never restart from the top.** A rescan over finished work is quadratic: it held HA at ~58% CPU. Counts over the whole index run at most once a minute. Rule: any background loop must end its pass when it finds no *real* work; failed items must not keep it busy.
-- 2026-12-14: **Rule: never build `Intl.*` formatters in render paths.** Use the caches in `format.ts`: per-row labels with fresh formatters cut P2 from 58 to 42 fps at 4×. Always measure P2 with a **warm** cache (thumbnails ready), the realistic case.
+- 2026-12-14: **Rule: never build `Intl.*` formatters in render paths.** Use the caches in `format.ts`: per-row labels with fresh formatters cut P2 from 58 to 42 fps at 4×. Always measure P2 with a **warm** cache (thumbnails ready), the realistic case. The test warms it itself. To compare card versions, run P2 with `CARD_FILE=<other vigie-card.js> P2_SECONDS=20`, alternating them.
 - 2026-12-14: **A plain HA config doesn't need `allowlist_external_dirs`** for `/media` (P14). INSTALL.md keeps it as a fallback note.
 - 2026-12-14: **Rows have 10 px of room at the top** (`--row-top`), so the ⋮ circle sits inside the row's highlight (user report, 0.1.1 → 0.1.2). The day heading's padding moves by the same amount, so the rhythm is unchanged. `.spine-head` draws the line above the badge, except on a day's first row (`.first`). The e2e test `rowclip.spec.ts` guards it.
 - 2026-12-14: **An untagged file only means "motion" when nothing else in the event has types.** Raw camera JPEGs (`Garage_00_<ts>.jpg`) would otherwise turn "Personne" into "Personne, Mouvement".
@@ -178,12 +178,13 @@ Newest at the bottom. Add a line for every non-obvious choice.
 - 2026-12-31: **Alarm changes are their own table and API list, not events** (user request). They have no files, so trash, matching, moments and keys don't apply. The card weaves them in by time (`feedModel`).
 - 2026-12-31: **AI descriptions use HA's AI Task entities, off until one is picked** (user request). No key, provider or AI dependency in Vigie, and the user decides whether pictures leave the house. Never describe recordings from before it was turned on.
 - 2026-12-31: **The dev HA has a manual alarm panel and a fake AI** (`dev/ha-template/custom_components/vigie_fake_ai`). Both options stay off except inside `extras.spec.ts`: alarm rows would change what other specs find on top.
+- 2026-12-31: **Background work that uses the store goes through `runtime.spawn`.** Home Assistant cancels an entry's own tasks only after the unload, when the database is already closed.
 - 2026-12-14: **`hacs.json` has no zip release.** The built card JS is committed inside the integration, so the Marketplace installs straight from the repository. The release workflow still attaches `vigie.zip` for manual copies.
 
 ## How to run things (devbox)
 Run these from the repo root on Windows:
 - **Containers:** `docker compose -f dev/compose.yaml up -d` (ha + devbox). The HA UI is at http://localhost:8124; log in with `HA_ADMIN_USER` / `HA_ADMIN_PASS` from `dev/.env.test`.
-- **Unit tests, lint, typecheck (about 25 s):** `docker compose -f dev/compose.yaml exec -w /work devbox bash tools/dev/unit_all.sh`. Tests that measure speed run alone at the end: add new ones to `timed` there.
+- **Unit tests, lint, typecheck (about 25 s):** `docker compose -f dev/compose.yaml exec -w /work devbox bash tools/dev/unit_all.sh`. Tests that measure speed run alone at the end: add new ones to `timed` there. pytest runs twice, with and without the generated test media, because GitHub has none (0.5.0 failed only there).
 - **One pytest file:** `… exec -w /work devbox uv run pytest -q -p no:warnings tests/<file>`
 - **Benchmarks:** add `-e VIGIE_BENCH=1` and run `tests/bench -s`. They need the 50k set.
 - **Test data:** `… devbox uv run python tools/gen_testdata.py --count 50000 --clean` (or `--small`).

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
 import time
+from collections.abc import Coroutine
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
+from typing import Any
 
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
@@ -119,10 +122,24 @@ class VigieRuntime:
     describer: Describer | None = None  # None: no AI entity picked
     watch_mode: str = "none"
     errors: list[dict] = field(default_factory=list)  # last 20, for diagnostics
+    tasks: set[asyncio.Task] = field(default_factory=set)  # background work using the store
 
     @property
     def stats(self) -> dict:
         return self.indexer.progress.stats
+
+    def spawn(self, hass: HomeAssistant, coro: Coroutine[Any, Any, None], name: str) -> None:
+        """Background work that must be over before the store closes. Home Assistant itself only
+        cancels an entry's tasks after the unload, when the database is already gone."""
+        task = hass.async_create_background_task(coro, name)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def async_stop_tasks(self) -> None:
+        tasks = list(self.tasks)
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     def record_error(self, where: str, message: str) -> None:
         self.errors.append({"at": time.time(), "where": where, "message": message})
@@ -315,7 +332,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
         await indexer.async_probe_pass()
         cache.wake()
 
-    entry.async_create_background_task(hass, _initial(), "vigie initial scan")
+    runtime.spawn(hass, _initial(), "vigie initial scan")
 
     if settings.background_jobs and cache.enabled:
         if settings.smart_crop:
@@ -328,11 +345,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
                 runtime.record_error,
                 executor=hass.async_add_executor_job,
             )
-        entry.async_create_background_task(
-            hass,
-            cache.async_backfill(lambda: True, time.time),
-            "vigie cache backfill",
-        )
+        runtime.spawn(hass, cache.async_backfill(lambda: True, time.time), "vigie cache backfill")
 
         @callback
         def _wake_cache(ch: Changes) -> None:
@@ -343,7 +356,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
         entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_cache))
 
     if settings.background_jobs and cache.enabled and (describer := runtime.describer):
-        entry.async_create_background_task(hass, describer.async_run(), "vigie AI descriptions")
+        runtime.spawn(hass, describer.async_run(), "vigie AI descriptions")
 
         @callback
         def _wake_describer(ch: Changes) -> None:
@@ -352,9 +365,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> boo
 
         entry.async_on_unload(async_dispatcher_connect(hass, changes_signal, _wake_describer))
 
-    async def _reconcile(_now) -> None:
+    async def _rescan() -> None:
         await indexer.async_full_scan()
         await indexer.async_probe_pass()
+
+    @callback
+    def _reconcile(_now) -> None:
+        runtime.spawn(hass, _rescan(), "vigie reconcile")
 
     entry.async_on_unload(
         async_track_time_interval(
@@ -375,6 +392,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: VigieConfigEntry) -> bo
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
         rt = entry.runtime_data
+        await rt.async_stop_tasks()
         await rt.indexer.async_stop()
         if rt.cache:
             await rt.cache.async_stop()

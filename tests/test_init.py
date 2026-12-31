@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
 
@@ -58,3 +60,27 @@ async def test_unload_and_reload_keeps_index(hass, entry, media):
     assert entry.state is ConfigEntryState.NOT_LOADED
     await setup(hass, entry)
     assert entry.runtime_data.stats["events"] == 3
+
+
+async def test_unload_during_a_scan_stops_it_before_the_index_closes(hass, entry, media):
+    """Saving the options while a scan ran left it reading a closed database (GitHub, 0.5.0)."""
+    put(media, CLIPS[0])
+    await setup(hass, entry)
+    rt = entry.runtime_data
+    real = rt.indexer._list_paced
+    went_on = False
+
+    async def slow():
+        nonlocal went_on
+        await asyncio.sleep(0.2)
+        went_on = True
+        return await real()
+
+    rt.indexer._list_paced = slow
+    rt.spawn(hass, rt.indexer.async_full_scan(), "scan")
+    await asyncio.sleep(0.05)
+    assert rt.tasks
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not rt.tasks and rt.store.db is None
+    await asyncio.sleep(0.3)
+    assert not went_on

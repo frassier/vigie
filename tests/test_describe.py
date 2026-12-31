@@ -79,8 +79,9 @@ async def test_a_new_event_gets_its_sentence(hass, entry, media, ai, hass_ws_cli
     assert (await call(ws, type="vigie/subscribe"))["success"]
 
     assert await d.async_round() == 0.0
-    push = (await ws.receive_json())["event"]
-    assert push["kind"] == "updated"
+    # the clip's own updates (duration…) may come first
+    while "description" not in (push := (await ws.receive_json())["event"]).get("event", {}):
+        assert push["kind"] in ("added", "updated", "index")
     text = "Une personne en manteau rouge marche vers la porte."
     assert push["event"]["description"] == text
     task = ai.tasks[0]

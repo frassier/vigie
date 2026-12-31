@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -16,7 +15,9 @@ from custom_components.vigie.names import (
     parse_name,
 )
 
-MANIFEST = Path("/media/.vigie-testpool/manifest.json")
+from .conftest import POOL
+
+MANIFEST = POOL / "manifest.json"
 TZ = ZoneInfo("Europe/Paris")
 cases = json.loads(MANIFEST.read_text())["odd_cases"] if MANIFEST.exists() else []
 

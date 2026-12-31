@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Every check but e2e, side by side (run inside devbox): lint, typecheck, vitest, pytest in 6 parts.
+# Every check but e2e, side by side (run inside devbox): lint, typecheck, vitest, pytest in 6 parts,
+# twice: with the generated test media, and without it, as on GitHub (0.5.0 failed only there).
 # The tests that measure speed run after, alone: the others would slow them down.
 set -uo pipefail
 cd /work
@@ -13,6 +14,7 @@ timed=(tests/test_cache.py::test_poster_hevc_square_and_sizes tests/test_watcher
 mapfile -t files < <(ls -S tests/test_*.py)
 for n in 0 1 2 3 4 5; do
   part=(); for i in "${!files[@]}"; do [ $((i % 6)) = "$n" ] && part+=("${files[$i]}"); done
+  job "pytest-nomedia-$n" env VIGIE_TEST_POOL=/nonexistent uv run --no-sync pytest -q -p no:warnings -p no:cacheprovider --basetemp="$out/nomedia$n" "${timed[@]/#/--deselect=}" "${part[@]}"
   job "pytest-$n" uv run --no-sync pytest -q -p no:warnings -p no:cacheprovider --basetemp="$out/tmp$n" "${timed[@]/#/--deselect=}" "${part[@]}"
 done
 fail=0

@@ -13,7 +13,8 @@ import pytest
 
 from custom_components.vigie.mp4probe import ProbeError, probe_mp4
 
-POOL = Path("/media/.vigie-testpool")
+from .conftest import POOL
+
 pool_clips = sorted(POOL.glob("*.mp4")) if POOL.is_dir() else []
 needs_pool = pytest.mark.skipif(not pool_clips or not shutil.which("ffprobe"),
                                 reason="needs the generated pool and ffprobe (devbox)")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -21,7 +22,8 @@ from custom_components.vigie.const import (
     OPT_BACKGROUND_JOBS,
 )
 
-POOL = Path("/media/.vigie-testpool")
+# generated media (devbox). unit_all.sh also runs without it, like GitHub does.
+POOL = Path(os.environ.get("VIGIE_TEST_POOL", "/media/.vigie-testpool"))
 FIXTURES = Path(__file__).parent / "fixtures"
 
 

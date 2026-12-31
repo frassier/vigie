@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- Fixed: changing Vigie's options while it was still scanning the folder could log a database error. Background work now stops before the index closes.
+
 ## 0.5.0
 - **New: your alarm in the timeline.** Pick your alarm panel in Vigie's options. Each time it's armed, disarmed or triggered, a row shows it with the time and, when Home Assistant knows it, who did it.
   - "Alarme" joins the detection filters. Alarm rows are hidden while you filter by camera or by another detection.
