@@ -80,8 +80,7 @@ test("P2: smooth fling-scroll through 3 months (4x CPU throttle)", async ({ page
       feed.scrollTop = feed.scrollHeight;
       await new Promise((r) => setTimeout(r, 40));
     }
-    // Thumbnails ready on the server, the realistic case (CLAUDE.md): ones never shown before are
-    // rendered during the measurement and cost 5-15% long frames, on every version (2026-12-31).
+    // Thumbnails ready on the server, the realistic case (CLAUDE.md).
     // no-store: the browser still has to download them while scrolling.
     const mid = c.events.slice(Math.floor(c.events.length / 2) - 20).slice(0, 1500);
     const urls: string[] = mid.flatMap((e: any) => e.thumbs.map((t: any) => `${t.src}&width=320`));
